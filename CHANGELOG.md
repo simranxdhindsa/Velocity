@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-27
+
+### Enhancements
+- `add_daytrack_entries`: drafts each entry as "Project: what changed" and asks you to add it as is or edit it before saving
+
+
 ## 2026-11-26
 
 ### Enhancements
