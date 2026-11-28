@@ -1040,7 +1040,7 @@ export function DayTrackPage() {
   // Build the full structured report (same layout as buildStandup) with • bullets.
   // nameMap optionally substitutes AI-rephrased text for each entry's name.
   function buildReportText(sourceEntries: DayTrackEntry[], nameMap: Map<number, string>): string {
-    const today = fmtDate(new Date(date))
+    const today = fmtDate(date)
     const parents = sourceEntries.filter(e => !e.parent_entry_id)
 
     const catHeading = (cat: string): string => {
@@ -1102,7 +1102,7 @@ export function DayTrackPage() {
     let start: string, end: string, rangeLabel: string
     if (exportMode === 'today') {
       start = date; end = date
-      rangeLabel = fmtDate(new Date(date + 'T00:00:00'))
+      rangeLabel = fmtDate(date)
     } else if (exportMode === 'month') {
       start = `${exportMonth}-01`
       const [y, m] = exportMonth.split('-').map(Number)
@@ -1162,7 +1162,7 @@ export function DayTrackPage() {
         if (!byDate.has(e.entry_date)) byDate.set(e.entry_date, [])
         byDate.get(e.entry_date)!.push(e)
       })
-      const fmtDateStr = (d: string) => fmtDate(new Date(d + 'T00:00:00'))
+      const fmtDateStr = (d: string) => fmtDate(d)
       const renderExportRows = (dayEntries: DayTrackEntry[]) => {
         const dayParents = dayEntries.filter(e => !e.parent_entry_id)
         const daySubs = new Map<string, DayTrackEntry[]>()
@@ -1335,7 +1335,6 @@ ${aiSummaryBlock}
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  const dateObj = new Date(date + 'T00:00:00')
 
   return (
     <div className="dt-page">
@@ -1379,7 +1378,7 @@ ${aiSummaryBlock}
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
                 </svg>
-                <span>{fmtDate(dateObj)}</span>
+                <span>{fmtDate(date)}</span>
               </button>
               {calOpen && calPos && createPortal((() => {
                 const y = calDate.getFullYear(), m = calDate.getMonth()
@@ -2456,7 +2455,7 @@ ${aiSummaryBlock}
             </div>
 
             {exportMode === 'today' && (
-              <div className="dt-export-today-label">{fmtDate(new Date(date + 'T00:00:00'))}</div>
+              <div className="dt-export-today-label">{fmtDate(date)}</div>
             )}
             {exportMode === 'month' && (
               <MonthPicker value={exportMonth} onChange={setExportMonth} />

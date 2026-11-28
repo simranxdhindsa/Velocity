@@ -51,8 +51,10 @@ export function toDateStr(d: Date): string {
   return d.toLocaleDateString('en-CA', { timeZone: dayTrackTZ })
 }
 
-export function fmtDate(d: Date): string {
-  return d.toLocaleString('en-IN', { timeZone: dayTrackTZ, weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })
+/** "2026-11-30" as "Monday, 30 Nov 2026". A calendar date has no timezone, so it is read and
+ *  shown in UTC: turning it into a moment first could land on the day before. */
+export function fmtDate(day: string): string {
+  return new Date(day + 'T00:00:00Z').toLocaleString('en-IN', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 /** The clock time of d in the Day Track timezone, as "2:30 PM". */
