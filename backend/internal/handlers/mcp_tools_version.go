@@ -22,8 +22,14 @@ const mcpToolsUpdatedNote = "Note for the assistant: Velocity's tools were updat
 	"(in Claude Code run /mcp and reconnect velocity) to load the latest tools."
 
 // withToolsUpdatedNote appends the reconnect note as an extra text block to a tool result.
-// JSON-RPC errors (no result) are returned unchanged.
+// A JSON-RPC error gets it on its message, since a call to a tool that was removed or
+// renamed fails as "unknown tool" and is the case where reconnecting matters most.
 func withToolsUpdatedNote(resp rpcResponse) rpcResponse {
+	if e, ok := resp.Error.(rpcError); ok {
+		e.Message += ". " + mcpToolsUpdatedNote
+		resp.Error = e
+		return resp
+	}
 	result, ok := resp.Result.(map[string]interface{})
 	if !ok {
 		return resp

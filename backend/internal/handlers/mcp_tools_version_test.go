@@ -28,8 +28,10 @@ func TestToolsUpdatedNote(t *testing.T) {
 		t.Fatalf("rich result: %v", got)
 	}
 
-	if e := withToolsUpdatedNote(rpcErr(1, -32601, "unknown tool")); e.Result != nil {
-		t.Fatalf("a JSON-RPC error gained a result: %v", e)
+	// An app on an old list calling a removed tool gets "unknown tool": that error must say to reconnect.
+	e := withToolsUpdatedNote(rpcErr(1, -32601, "unknown tool: old_tool"))
+	if msg := e.Error.(rpcError).Message; e.Result != nil || msg != "unknown tool: old_tool. "+mcpToolsUpdatedNote {
+		t.Fatalf("error response: %+v", e)
 	}
 }
 
