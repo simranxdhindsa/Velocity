@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -276,6 +277,7 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 
 	checked := make(map[string]bool) // issueID -> exists
 	deleted := make(map[string]bool)
+	gone := newYTDeletionChecker(client)
 	for _, e := range entries {
 		if e.EntrySource != "youtrack" || e.YoutrackIssueID == nil || *e.YoutrackIssueID == "" {
 			continue
@@ -287,22 +289,17 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 		if _, done := checked[issueID]; done {
 			continue
 		}
-		_, err := client.GetIssue(ctx, issueID)
-		if err == nil {
+		// Anything short of a confirmed deletion keeps the entry, don't guess.
+		if !gone.gone(ctx, issueID) {
 			checked[issueID] = true
 			continue
 		}
-		if err.Error() == "YouTrack resource not found" {
-			checked[issueID] = false
-			deleted[issueID] = true
-			if pruneErr := h.repo.PruneEntriesForDeletedIssue(ctx, issueID, today); pruneErr != nil {
-				log.Printf("[DayTrack Webhook] ✗ %s confirmed deleted on YouTrack (page load check) but failed to prune: %v", issueID, pruneErr)
-			} else {
-				log.Printf("[DayTrack Webhook] ✓ %s deleted on YouTrack → removed its DayTrack entries (page load check)", issueID)
-			}
+		checked[issueID] = false
+		deleted[issueID] = true
+		if pruneErr := h.repo.PruneEntriesForDeletedIssue(ctx, issueID, today); pruneErr != nil {
+			slog.ErrorContext(ctx, "Ticket was deleted in YouTrack but its Day Track entries could not be removed", "ticket", issueID, "error", pruneErr)
 		} else {
-			// Ambiguous failure (network/auth/rate-limit) — keep the entry, don't guess.
-			checked[issueID] = true
+			slog.InfoContext(ctx, "Ticket deleted in YouTrack, removed its Day Track entries for today", "ticket", issueID)
 		}
 	}
 	if len(deleted) == 0 {

@@ -3759,6 +3759,7 @@ func (h *YouTrackHandler) checkTodayDeletedTickets(ctx context.Context, trigger 
 
 	postedByUser := make(map[string]bool)
 	checked := make(map[string]bool)
+	gone := newYTDeletionChecker(client)
 	deletedCount := 0
 	for _, link := range links {
 		if checked[link.IssueID] {
@@ -3775,10 +3776,8 @@ func (h *YouTrackHandler) checkTodayDeletedTickets(ctx context.Context, trigger 
 		}
 		checked[link.IssueID] = true
 
-		if _, err := client.GetIssue(ctx, link.IssueID); err == nil {
-			continue // still exists — nothing to do
-		} else if err.Error() != "YouTrack resource not found" {
-			continue // ambiguous failure (network/auth/rate-limit) — leave it alone
+		if !gone.gone(ctx, link.IssueID) {
+			continue // still there, or not provably deleted, so leave it alone
 		}
 
 		if pruneErr := h.dayTrackRepo.PruneEntriesForDeletedIssue(ctx, link.IssueID, today); pruneErr != nil {
