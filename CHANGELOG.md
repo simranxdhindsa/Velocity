@@ -43,6 +43,7 @@
 - `get_youtrack_ticket`: shows the status history, every column move with who moved it, when, and how long it sat in the previous column
 
 ### Features
+- Velocity now tells you to reconnect it in your AI app when its tools change, so you never miss new or updated tools
 - Tickets created in YouTrack are filed under their Bugs, Regressions, Hotfixes or Enhancements row automatically, and those rows never close
 - Signed in users can open a step by step guide for moving cards into epic swimlanes at /demo/epic-swimlanes
 
