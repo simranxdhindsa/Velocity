@@ -1,5 +1,54 @@
 # Changelog
 
+## 2026-11-28
+
+### Bug Fixes
+- Opening Day Track now syncs YouTrack for your own today, so open tickets no longer jump to tomorrow for people outside India
+- Carry All Unfinished now moves every open item in Planned & Carry Over to tomorrow, instead of always carrying nothing
+- AI-reworded Day Track exports no longer put a task's new name on the wrong entry when the AI skips a line
+- Tickets you create, verify, fix or reject in YouTrack now log to Day Track in your own timezone
+- The Day Track page header and exports no longer show the day before when your timezone differs from your computer's
+- Tickets you create with emoji or curly quotes in a long title now get their Tickets Created entry in Day Track
+- Re-testing or rejecting a ticket again on a later day now shows up in Day Track instead of being skipped as a duplicate
+- The Day Track page now uses your Day Track timezone for today's date, the Now buttons and the timer
+- The Day Track page loads faster and makes far fewer YouTrack calls when you add or edit entries
+- `update_daytrack_entry`: moving an old entry back to planned now puts it on today's list instead of hiding it on the old day
+- The Day Track Slack report now lists each section's items in time order
+- Posting, previewing and deleting a Day Track Slack report now use your local date when none is given, not the server's
+- The daily Day Track auto-send now posts at 11:50 PM in your own timezone, for your own date
+- Long YouTrack ticket names with emoji or curly quotes now get logged to Day Track instead of failing to save
+- Slack auto-logging now matches whole words, so unavailable, backend and back from lunch are read correctly
+- Scanning Slack by hand now logs sign in, sign off and breaks in your Day Track timezone instead of UTC
+- Ticket entries pulled in from YouTrack now show your local time and land on the right day
+- Ticket items you carry to Planned & Carry Over no longer disappear on the next YouTrack sync
+- Day Track no longer deletes ticket entries when YouTrack can't see the ticket's project or its address is set wrong
+- A deleted YouTrack ticket now only removes today's unsent Day Track entries, not other days or other people's sent reports
+- Guide images are only served to signed in users
+- Feature epics no longer show up as work anywhere in Velocity, new epics appear on the board straight away, and moving tickets between sprints never touches epics
+- Claude can now edit and delete the Slack DMs Velocity sends, queued DMs keep the right message so Delete from Slack works, and edits update the text shown in Claude Queue
+- Claude actions show the full Slack message laid out like Slack, with line breaks, bullets and bold, and a Show full message toggle for long ones, instead of a cut-off two-line preview
+- When Claude can't find a Velocity message to delete in the place you named, it now tells you where that message was actually sent instead of asking for a link
+
+
+### Enhancements
+- The Day Track page does much less work while the timer runs, so long days stay smooth
+- Day Track Slack reports show a task's note in brackets instead of after an em dash
+- `add_daytrack_entries`: drafts each entry as "Project: what changed" and asks you to add it as is or edit it before saving
+- create_sprint: asks the sprint name, dates and which columns to carry over before creating it, then moves those tickets into the new sprint
+- Every ticket now goes under an epic, and every sprint always has Bugs, Regressions, Hotfixes and Enhancements rows, so no card shows as Uncategorized
+- Board can be grouped by Subsystem, and grouped lanes now respect the search, assignee, priority and subsystem filters instead of ignoring them
+- Board top bar is cleaner, with a ticket count that says what it counts, no YouTrack badge, and a new Subsystem filter built from your project subsystems
+- `create_youtrack_ticket`: new tickets end with a "#Created by Velocity 🤖" line, linked to Velocity, that AI edits can't remove
+- `get_youtrack_ticket`: shows the status history, every column move with who moved it, when, and how long it sat in the previous column
+
+### Features
+- Tickets created in YouTrack are filed under their Bugs, Regressions, Hotfixes or Enhancements row automatically, and those rows never close
+- Signed in users can open a step by step guide for moving cards into epic swimlanes at /demo/epic-swimlanes
+
+### Refactors
+- Day Track month and range exports load entries through the shared Day Track API call
+- Remove Day Track ticket checks that nothing uses any more, now that moves happen in one step
+
 ## 2026-11-27
 
 ### Enhancements
