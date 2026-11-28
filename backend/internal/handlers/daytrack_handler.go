@@ -832,13 +832,13 @@ func daytracBuildSlackSections(entries []database.DayTrackEntry, displayName str
 
 		item := e.Name
 		if e.Notes != "" {
-			item += " — " + e.Notes
+			item += " (" + e.Notes + ")" // no em dash in anything people read
 		}
 		// Append subtasks as indented nested bullets
 		for _, sub := range subtaskMap[e.ID] {
 			subLine := "\n    ◦ " + sub.Name
 			if sub.Notes != "" {
-				subLine += " — " + sub.Notes
+				subLine += " (" + sub.Notes + ")"
 			}
 			item += subLine
 		}
@@ -893,7 +893,7 @@ func (h *DayTrackHandler) buildDayTrackReportText(ctx context.Context, userID, d
 			}
 			item := p.Name
 			if p.Notes != "" {
-				item += " — " + p.Notes
+				item += " (" + p.Notes + ")"
 			}
 			inProgressItems = append(inProgressItems, item)
 		}
