@@ -580,41 +580,12 @@ export function DayTrackPage() {
     setPlanned(prev => [...prev, optimisticPlanned])
 
     try {
-      // Carry subtasks first (as separate planned items), then delete them individually
-      for (const s of subs) {
-        await dayTrackApi.createPlanned({
-          entry_date: date,
-          name: s.name,
-          category: s.category,
-          scheduled_time: s.start_time || '',
-          start_time: s.start_time,
-          end_time: s.end_time,
-          when_type: 'tomorrow',
-          notes: s.notes ? `[subtask of ${entry.name}] ${s.notes}` : `[subtask of ${entry.name}]`,
-          status: 'in_progress',
-        })
-        await dayTrackApi.deleteEntry(s.id)
-      }
-      // Now carry parent (no subtasks remain to cascade-delete). Preserve YouTrack
-      // lineage so resuming it later (drag back into Today's Log) is still recognized
-      // as a YouTrack-sourced item, not a plain manual one.
-      const real = await dayTrackApi.createPlanned({
-        entry_date: date,
-        name: entry.name,
-        category: entry.category,
-        scheduled_time: entry.start_time || '',
-        start_time: entry.start_time,
-        end_time: entry.end_time,
-        when_type: 'tomorrow',
-        notes: entry.notes,
-        status: 'in_progress',
-        entry_source: entry.entry_source,
-        external_ref: entry.external_ref,
-        youtrack_issue_id: entry.youtrack_issue_id,
-      })
-      await dayTrackApi.deleteEntry(entry.id)
+      // One server step moves the entry and its subtasks (each as its own planned item,
+      // keeping YouTrack lineage), so a failure can't leave it half moved.
+      const real = await dayTrackApi.carryEntry(entry.id, { entry_date: date, when_type: 'tomorrow', status: 'in_progress' })
       // Reconcile the placeholder with the real server record (real id, timestamps).
       setPlanned(prev => prev.map(p => p.id === tempId ? real : p))
+      if (subs.length > 0) dayTrackApi.getPlanned(date).then(setPlanned).catch(() => {})
       toast(`"${entry.name}" carried to tomorrow${subs.length > 0 ? ` (+${subs.length} subtask${subs.length > 1 ? 's' : ''})` : ''}`)
     } catch {
       // Roll back: drop the placeholder and put the entry (+ subtasks) back in Today's Log.
@@ -665,22 +636,9 @@ export function DayTrackPage() {
     setEntries(prev => [...prev, optimisticEntry])
 
     try {
-      const [created] = await Promise.all([
-        dayTrackApi.createEntry({
-          entry_date: date,
-          name: item.name,
-          category: item.category,
-          start_time: startTime,
-          end_time: now,
-          duration_mins: dur,
-          notes: item.notes,
-          status: 'done',
-          entry_source: item.entry_source,
-          external_ref: item.external_ref,
-          youtrack_issue_id: item.youtrack_issue_id,
-        }),
-        dayTrackApi.deletePlanned(item.id),
-      ])
+      const created = await dayTrackApi.completePlanned(item.id, {
+        entry_date: date, start_time: startTime, end_time: now, duration_mins: dur,
+      })
       // Reconcile the placeholder with the real server record.
       setEntries(prev => prev.map(e => e.id === tempId ? created : e))
       // Finishing a real YouTrack Development ticket also moves it to Dev in YouTrack
@@ -710,19 +668,9 @@ export function DayTrackPage() {
     const e = item.end_time || nowHHMM()
     const dur = calcDuration(s, e)
     try {
-      const [created] = await Promise.all([
-        dayTrackApi.createEntry({
-          entry_date: date,
-          name: item.name,
-          category: item.category,
-          start_time: s,
-          end_time: e,
-          duration_mins: dur,
-          notes: item.notes,
-          status: 'done',
-        }),
-        dayTrackApi.deletePlanned(item.id),
-      ])
+      const created = await dayTrackApi.completePlanned(item.id, {
+        entry_date: date, start_time: s, end_time: e, duration_mins: dur,
+      })
       setEntries(prev => [...prev, created])
       setPlanned(prev => prev.filter(p => p.id !== item.id))
       toast(`"${item.name}" rolled back to today's log`)
