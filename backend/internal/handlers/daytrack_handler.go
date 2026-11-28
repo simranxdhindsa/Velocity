@@ -868,6 +868,8 @@ func (h *DayTrackHandler) buildDayTrackReportText(ctx context.Context, userID, d
 		return "", err
 	}
 	entries = h.pruneDeletedYouTrackEntries(ctx, userID, entries)
+	// The query sorts times as text ("9:00 AM" after "5:00 PM"), so put the report in clock order.
+	mcpSortEntries(entries)
 
 	customIcons := map[string]string{}
 	if cats, cErr := h.repo.GetCategories(ctx, userID); cErr == nil {
