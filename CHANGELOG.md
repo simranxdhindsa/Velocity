@@ -3,6 +3,7 @@
 ## 2026-11-28
 
 ### Bug Fixes
+- Calling a Velocity tool that was removed or renamed now also tells you to reconnect, instead of only saying the tool is unknown
 - Opening Day Track now syncs YouTrack for your own today, so open tickets no longer jump to tomorrow for people outside India
 - Carry All Unfinished now moves every open item in Planned & Carry Over to tomorrow, instead of always carrying nothing
 - AI-reworded Day Track exports no longer put a task's new name on the wrong entry when the AI skips a line
@@ -31,6 +32,7 @@
 
 
 ### Enhancements
+- The reconnect reminder is now said once per conversation and works for any AI app, not only Claude Code
 - `add_daytrack_entries`: finished work can now be logged on a future date when you ask for that date
 - The Day Track page does much less work while the timer runs, so long days stay smooth
 - Day Track Slack reports show a task's note in brackets instead of after an em dash
