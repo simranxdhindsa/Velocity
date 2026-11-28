@@ -1127,54 +1127,71 @@ func (h *DayTrackHandler) DeleteSlackPost(w http.ResponseWriter, r *http.Request
 
 // ── Daily auto-send scheduler ─────────────────────────────────────────────────
 
-// autoSendHour/autoSendMinute are hardcoded (11:50 PM IST) and deliberately not
-// user-configurable — only whether auto-send is on is exposed on the frontend.
+// autoSendHour/autoSendMinute are hardcoded (11:50 PM in each user's own Day Track timezone)
+// and deliberately not user-configurable: only whether auto-send is on is exposed on the page.
 const (
 	autoSendHour   = 23
 	autoSendMinute = 50
 )
 
-// RunDayTrackAutoSendScheduler starts a background goroutine that, once a day at the fixed
-// IST time above, posts each opted-in user's DayTrack update for today (IST) to their
-// configured Slack channel — refreshed against YouTrack first (same prune the page does on
+// autoSendDue reports whether it is the auto-send minute in tz at now, and that local date.
+// An unknown timezone falls back to Asia/Kolkata, the Day Track default.
+func autoSendDue(now time.Time, tz string) (string, bool) {
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
+		loc, _ = time.LoadLocation(mcpDayTrackDefaultTZ)
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	local := now.In(loc)
+	return local.Format("2006-01-02"), local.Hour() == autoSendHour && local.Minute() == autoSendMinute
+}
+
+// autoSendJob is one user's report to send, for their own local date.
+type autoSendJob struct {
+	cfg  database.AutoSendConfig
+	date string
+}
+
+// RunDayTrackAutoSendScheduler starts a background goroutine that, once a day at 11:50 PM in
+// each opted-in user's own timezone, posts their DayTrack update for their today to their
+// configured Slack channel, refreshed against YouTrack first (same prune the page does on
 // load) so the auto-sent update matches what a manual click would send, and always scoped
-// to today's date only, never a leftover previous day or a future one.
+// to that user's today only, never a leftover previous day or a future one.
 func RunDayTrackAutoSendScheduler(h *DayTrackHandler) {
 	go func() {
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()
-		lastSentDate := ""
+		lastSent := map[string]string{} // user -> local date already sent, so one minute can't send twice
 		for range ticker.C {
 			logging.Tick("daytrack_auto_send_check", func(ctx context.Context) {
-				loc, err := time.LoadLocation("Asia/Kolkata")
+				listCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+				configs, err := h.repo.GetAllAutoSendConfigs(listCtx)
+				cancel()
 				if err != nil {
-					loc = time.UTC
-				}
-				now := time.Now().In(loc)
-				if now.Hour() != autoSendHour || now.Minute() != autoSendMinute {
+					slog.ErrorContext(ctx, "Day Track auto-send could not load who to send for, nobody gets a report this minute", "error", err)
 					return
 				}
-				today := now.Format("2006-01-02")
-				if today == lastSentDate {
-					return // already ran for this date this minute-window
+				now := time.Now()
+				var due []autoSendJob
+				for _, cfg := range configs {
+					if date, ok := autoSendDue(now, cfg.Timezone); ok && lastSent[cfg.UserID] != date {
+						lastSent[cfg.UserID] = date
+						due = append(due, autoSendJob{cfg, date})
+					}
 				}
-				lastSentDate = today
-				logging.Job("daytrack_auto_send", func(ctx context.Context) { runDayTrackAutoSend(ctx, h, today) })
+				if len(due) > 0 {
+					logging.Job("daytrack_auto_send", func(ctx context.Context) { runDayTrackAutoSend(ctx, h, due) })
+				}
 			})
 		}
 	}()
 }
 
-func runDayTrackAutoSend(parent context.Context, h *DayTrackHandler, date string) {
-	listCtx, listCancel := context.WithTimeout(parent, 30*time.Second)
-	configs, err := h.repo.GetAllAutoSendConfigs(listCtx)
-	listCancel()
-	if err != nil {
-		log.Printf("[DayTrack AutoSend] failed to load configs: %v", err)
-		return
-	}
-
-	for _, cfg := range configs {
+func runDayTrackAutoSend(parent context.Context, h *DayTrackHandler, jobs []autoSendJob) {
+	for _, job := range jobs {
+		cfg, date := job.cfg, job.date
 		ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 		displayName := ""
 		if dbUser, err := h.userRepo.GetByID(ctx, cfg.UserID); err == nil {
@@ -1186,18 +1203,19 @@ func runDayTrackAutoSend(parent context.Context, h *DayTrackHandler, date string
 		// includes today's latest ticket activity, not just whatever was already logged.
 		if h.ytHandler != nil {
 			if added, _, tested, dev, inProgress, err := h.ytHandler.scanYouTrackTicketsForUser(ctx, cfg.UserID, date); err != nil {
-				log.Printf("[DayTrack AutoSend] YouTrack sync failed for user %s: %v", cfg.UserID, err)
+				slog.WarnContext(ctx, "Day Track auto-send could not refresh from YouTrack, the report may miss new ticket activity", "person", displayName, "error", err)
 			} else if added+tested+dev+inProgress > 0 {
-				log.Printf("[DayTrack AutoSend] YouTrack sync for user %s: +%d created, +%d tested, +%d dev, +%d in progress", cfg.UserID, added, tested, dev, inProgress)
+				slog.InfoContext(ctx, "Day Track auto-send pulled in new ticket activity", "person", displayName,
+					"created", added, "tested", tested, "dev", dev, "in_progress", inProgress)
 			}
 		}
 
 		if _, err := h.postDayTrackUpdate(ctx, cfg.UserID, date, cfg.DestChannelID, displayName); err != nil {
 			if !errors.Is(err, errDayTrackNoEntries) {
-				log.Printf("[DayTrack AutoSend] failed for user %s: %v", cfg.UserID, err)
+				slog.ErrorContext(ctx, "Day Track auto-send failed, the report did not reach Slack", "person", displayName, "date", date, "error", err)
 			}
 		} else {
-			log.Printf("[DayTrack AutoSend] posted %s update for user %s", date, cfg.UserID)
+			slog.InfoContext(ctx, "Day Track auto-sent to Slack", "person", displayName, "date", date, "timezone", cfg.Timezone)
 		}
 		cancel()
 	}

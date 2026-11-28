@@ -572,6 +572,7 @@ func (r *DayTrackRepository) GetAllEnabledSlackConfigs(ctx context.Context) ([]S
 type AutoSendConfig struct {
 	UserID        string
 	DestChannelID string
+	Timezone      string // the user's Day Track timezone, so the send fires at their own 11:50 PM
 }
 
 // GetAllAutoSendConfigs returns every user with auto-send turned on, a destination channel
@@ -579,7 +580,7 @@ type AutoSendConfig struct {
 func (r *DayTrackRepository) GetAllAutoSendConfigs(ctx context.Context) ([]AutoSendConfig, error) {
 	pool := GetPool()
 	rows, err := pool.Query(ctx,
-		`SELECT dsc.user_id, dsc.dest_channel_id
+		`SELECT dsc.user_id, dsc.dest_channel_id, COALESCE(dsc.timezone,'Asia/Kolkata')
 		 FROM daytrack_slack_config dsc
 		 JOIN slack_integrations si ON si.user_id = dsc.user_id
 		 WHERE dsc.auto_send_enabled = true
@@ -592,7 +593,7 @@ func (r *DayTrackRepository) GetAllAutoSendConfigs(ctx context.Context) ([]AutoS
 	var out []AutoSendConfig
 	for rows.Next() {
 		var c AutoSendConfig
-		if err := rows.Scan(&c.UserID, &c.DestChannelID); err != nil {
+		if err := rows.Scan(&c.UserID, &c.DestChannelID, &c.Timezone); err != nil {
 			continue
 		}
 		out = append(out, c)
