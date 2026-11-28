@@ -31,6 +31,7 @@
 
 
 ### Enhancements
+- `add_daytrack_entries`: finished work can now be logged on a future date when you ask for that date
 - The Day Track page does much less work while the timer runs, so long days stay smooth
 - Day Track Slack reports show a task's note in brackets instead of after an em dash
 - `add_daytrack_entries`: drafts each entry as "Project: what changed" and asks you to add it as is or edit it before saving
