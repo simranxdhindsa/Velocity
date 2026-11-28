@@ -32,7 +32,13 @@ Connected agents can add, update, delete and send Day Track through the MCP tool
 - Only entries for today go, and never once that day's report is in Slack. Other days and other people's sent reports keep theirs (`PruneEntriesForDeletedIssue`).
 - A ticket seen to exist is remembered for 10 minutes, so page loads and preview refreshes don't ask YouTrack again on every edit. The webhook check always asks fresh, since a webhook is when a ticket may have just been deleted.
 
-**Timezone**: everything uses the user's Day Track timezone (Slack settings, default `Asia/Kolkata`), never the server clock, which runs on UTC. That covers the YouTrack sync's entry times and day window, the Slack scan, auto-send at 11:50 PM local, the endpoints' default date, and on the page today's date, the Now buttons and the timer (`setDayTrackTimezone` in `daytrack-helpers.ts`).
+**Timezone**: everything uses the user's Day Track timezone (Slack settings, default `Asia/Kolkata`), never the server clock, which runs on UTC. That covers the YouTrack sync's entry times and day window, the YouTrack webhook entries (created, verified, fixed, rejected), the Slack scan, auto-send at 11:50 PM local, the endpoints' default date, and on the page today's date, the Now buttons and the timer (`setDayTrackTimezone` in `daytrack-helpers.ts`). The YouTrack sync that runs when the page opens waits until the timezone is known (`tzReady`), so it never runs on India's date for someone behind India. Calendar dates such as the page header go through `fmtDate("YYYY-MM-DD")`, which formats the date as written: a date has no timezone, so turning it into a moment first could show the day before.
+
+**Repeat ticket events**: the keys that stop an automatic entry being logged twice include the day for Verified and QA Rejected (`yt-tested-ARD-5-dev-20261130`), so a re-test or a second rejection on a later day is its own entry and a repeat the same day still counts once. Fixed on DEV already includes the minute.
+
+**Carry All Unfinished** (Planned & Carry Over header): moves every open item to the next day by changing its date (`PUT /api/daytrack/planned/{id}` takes an optional `entry_date`), saved as a "today" item for that day so it also shows in that day's report. Items the YouTrack sync tracks (`yt-inprogress-*`) stay, since the next sync puts them back on today while the ticket is in progress.
+
+**Slack keywords**: matched as whole words ("back" is not "backend", "available" is not "unavailable"), with one typo allowed in words of 5 or more letters on purpose, for human error. That means a near word such as "bunch" can count as "lunch", and "will be back in 10" reads as back; both are accepted.
 
 ## Integrations (`IntegrationsPage.tsx`)
 

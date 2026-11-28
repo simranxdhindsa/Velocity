@@ -108,3 +108,10 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - Times: YouTrack sync, Slack scan, auto-send, endpoint default dates and the page now use the user's Day Track timezone instead of UTC or a hardcoded India time.
 - Also: whole-word Slack keywords, character-safe ticket name cuts, report in time order, fewer YouTrack calls, no em dash in the Slack report, MCP logs via slog.
 - Known, not from this work: `TestDayTrackArgsErrorIsReadable` and `TestPrettyRequestLine` already fail on dev. `DayTrackPage.tsx` and `daytrack_handler.go` are still over the 700 line limit.
+
+## 2026-11-30: Day Track second review pass
+- Ponytail review of all Day Track code; 11 fixes on `fix/ponytail-review`, one commit each, merged into `fix/daytrack-review` and then dev, both without fast forward.
+- Re-tests and second QA rejections on a later day are logged (the day is in the key); webhook entries use the user's timezone; the webhook's Tickets Created name is cut by character; the page header and exports show the right date in every timezone; the open-page sync waits for the timezone.
+- AI-reworded exports keep names on the right entries (ignored when the AI line count differs); `CatPill` moved out of the page; Carry All Unfinished moves open Planned items to the next day; exports use `dayTrackApi.getEntriesRange`; unused ref checks removed; opt-in e2e case for a ticket finished twice.
+- Kept as is on purpose: typo-tolerant Slack keywords and "will be back" read as back.
+- The first day after deploy, a ticket already verified that day can get one extra Verified entry because the key format changed.
