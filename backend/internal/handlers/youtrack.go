@@ -3781,7 +3781,7 @@ func (h *YouTrackHandler) checkTodayDeletedTickets(ctx context.Context, trigger 
 			continue // ambiguous failure (network/auth/rate-limit) — leave it alone
 		}
 
-		if pruneErr := h.dayTrackRepo.PruneEntriesForDeletedIssue(ctx, link.IssueID); pruneErr != nil {
+		if pruneErr := h.dayTrackRepo.PruneEntriesForDeletedIssue(ctx, link.IssueID, today); pruneErr != nil {
 			log.Printf("[DayTrack Webhook] ✗ %s confirmed deleted on YouTrack but failed to prune: %v", link.IssueID, pruneErr)
 			continue
 		}

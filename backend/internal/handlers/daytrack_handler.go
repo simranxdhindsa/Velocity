@@ -295,7 +295,7 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 		if err.Error() == "YouTrack resource not found" {
 			checked[issueID] = false
 			deleted[issueID] = true
-			if pruneErr := h.repo.PruneEntriesForDeletedIssue(ctx, issueID); pruneErr != nil {
+			if pruneErr := h.repo.PruneEntriesForDeletedIssue(ctx, issueID, today); pruneErr != nil {
 				log.Printf("[DayTrack Webhook] ✗ %s confirmed deleted on YouTrack (page load check) but failed to prune: %v", issueID, pruneErr)
 			} else {
 				log.Printf("[DayTrack Webhook] ✓ %s deleted on YouTrack → removed its DayTrack entries (page load check)", issueID)

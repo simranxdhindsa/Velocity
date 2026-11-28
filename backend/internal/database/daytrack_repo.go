@@ -174,13 +174,18 @@ func (r *DayTrackRepository) TodayYouTrackLinkedIssues(ctx context.Context, date
 	return out, rows.Err()
 }
 
-// PruneEntriesForDeletedIssue deletes every DayTrack entry (any user, any date) that was
-// auto-logged from a YouTrack ticket confirmed deleted, plus the ticket's own state-log
-// history. Only call this once existence has been positively confirmed (404), never on an
-// ambiguous/failed lookup — the caller is responsible for that distinction.
-func (r *DayTrackRepository) PruneEntriesForDeletedIssue(ctx context.Context, issueID string) error {
+// PruneEntriesForDeletedIssue deletes the DayTrack entries on date that were auto-logged from
+// a YouTrack ticket confirmed deleted, plus the ticket's own state-log history. Other dates,
+// and any user whose report for date is already in Slack, keep their entries: a sent record
+// must not change under it. Only call this once deletion is confirmed, never on an
+// ambiguous or failed lookup. The caller is responsible for that distinction.
+func (r *DayTrackRepository) PruneEntriesForDeletedIssue(ctx context.Context, issueID, date string) error {
 	pool := GetPool()
-	if _, err := pool.Exec(ctx, `DELETE FROM daytrack_entries WHERE youtrack_issue_id = $1`, issueID); err != nil {
+	if _, err := pool.Exec(ctx,
+		`DELETE FROM daytrack_entries e
+		 WHERE e.youtrack_issue_id = $1 AND e.entry_date = $2::date
+		   AND NOT EXISTS (SELECT 1 FROM daytrack_daily_posts p WHERE p.user_id = e.user_id AND p.entry_date = e.entry_date)`,
+		issueID, date); err != nil {
 		return err
 	}
 	_, err := pool.Exec(ctx, `DELETE FROM issue_state_log WHERE issue_id = $1`, issueID)
