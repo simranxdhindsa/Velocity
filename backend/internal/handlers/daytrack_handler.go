@@ -270,7 +270,7 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 		return entries
 	}
 
-	today := istToday()
+	today := mcpDayTrackClockFor(ctx, userID).Today
 	alreadyPosted := false
 	if post, postErr := h.repo.GetDailyPost(ctx, userID, today); postErr == nil && post != nil {
 		alreadyPosted = true
@@ -995,7 +995,7 @@ func (h *DayTrackHandler) PostToSlack(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&reqBody)
 	date := strings.TrimSpace(reqBody.Date)
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	displayName := user.Name
 	if dbUser, err2 := h.userRepo.GetByID(r.Context(), user.ID); err2 == nil && dbUser.Name != "" {
@@ -1025,7 +1025,7 @@ func (h *DayTrackHandler) GetSlackPreview(w http.ResponseWriter, r *http.Request
 	}
 	date := strings.TrimSpace(r.URL.Query().Get("date"))
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	displayName := user.Name
 	if dbUser, err2 := h.userRepo.GetByID(r.Context(), user.ID); err2 == nil && dbUser.Name != "" {
@@ -1066,7 +1066,7 @@ func (h *DayTrackHandler) GetSlackPostStatus(w http.ResponseWriter, r *http.Requ
 	}
 	date := strings.TrimSpace(r.URL.Query().Get("date"))
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	post, err := h.repo.GetDailyPost(r.Context(), user.ID, date)
 	if err != nil {
@@ -1095,7 +1095,7 @@ func (h *DayTrackHandler) DeleteSlackPost(w http.ResponseWriter, r *http.Request
 	}
 	date := strings.TrimSpace(r.URL.Query().Get("date"))
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	post, err := h.repo.GetDailyPost(r.Context(), user.ID, date)
 	if err != nil {
