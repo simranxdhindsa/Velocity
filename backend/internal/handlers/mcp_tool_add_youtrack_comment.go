@@ -12,18 +12,11 @@ import (
 
 var addYoutrackCommentToolSchema = map[string]interface{}{
 	"name": "add_youtrack_comment",
-	"description": "Posts a comment on a YouTrack ticket as the Velocity user's YouTrack account. " +
-		"The text is stored with YouTrack Markdown enabled, so write YouTrack Markdown: # headings, **bold**, *italic*, " +
-		"- / 1. lists, ```lang fenced code```, `inline code`, [label](url) links, | pipe | tables |, > quotes. " +
-		"Slack syntax is NOT Markdown: in YouTrack *x* is italic, not bold, so use **x** for bold. " +
-		"Slack links <url|label> are converted to [label](url) automatically (outside code). " +
-		"Mentions: write @login, or a display name like @Deepak, @{Deepak Kumar} or @Deepak Kumar. Names are resolved to the real YouTrack login " +
-		"(YouTrack users plus Velocity developer configs); real logins are kept, emails and code are never touched, and unknown or ambiguous names are left as written and listed in mention_warnings. " +
-		"Files: for files or screenshots uploaded in ChatGPT, pass native `files`; Velocity downloads them directly, without client-side S3 uploads or base64 conversion. Other clients can pass `attachments`. Files are attached to the comment itself (shown under the comment). To show an image inline, reference it by filename in the text, e.g. ![](screenshot.png); " +
-		"this also works for files already attached to the ticket. " +
-		"Optional visible_to_groups restricts the comment to YouTrack user groups. " +
-		"Returns the comment id, stored text, rendered HTML preview, author, attachments and a permalink. " +
-		"Only call this when the user asked for a comment; never comment on tickets on your own.",
+	"description": "Posts a comment on a YouTrack ticket as the user's YouTrack account. Only when the user asked for a comment, never on your own. " +
+		"Write YouTrack Markdown: **bold** (in YouTrack *x* is italic, not bold), lists, ```code```, [label](url), tables. Slack <url|label> links are converted. " +
+		"Mention with @login or a display name (@Deepak, @{Deepak Kumar}); names resolve to real logins, unknown ones stay as written and are listed in mention_warnings. " +
+		"Files attach to the comment: ChatGPT uploads go in native `files`, other clients use `attachments`. Show an image inline with ![](filename), which also works for files already on the ticket. " +
+		"visible_to_groups limits who sees it.",
 	"_meta": map[string]interface{}{"openai/fileParams": []string{"files"}},
 	"inputSchema": map[string]interface{}{
 		"type": "object",
@@ -39,18 +32,18 @@ var addYoutrackCommentToolSchema = map[string]interface{}{
 			},
 			"text": map[string]string{
 				"type":        "string",
-				"description": "Comment body in YouTrack Markdown. May be empty only when attachments or native ChatGPT files are given.",
+				"description": "Comment in YouTrack Markdown. Empty only when files are attached.",
 			},
 			"attachments": map[string]interface{}{
 				"type":        "array",
-				"description": "Files to attach to this comment. Each item takes exactly one of file_url, file_base64 (small files) or s3_object_key (from create_attachment_upload_url, for large files), plus filename and mime_type. Reference images inline in text with ![](filename).",
+				"description": "Each item: one of file_url, file_base64 (small) or s3_object_key (large, from create_attachment_upload_url), plus filename and mime_type.",
 				"items": map[string]interface{}{
 					"type": "object",
 					"properties": map[string]interface{}{
 						"file_url":      map[string]string{"type": "string", "description": "Publicly accessible URL to download the file from."},
 						"file_base64":   map[string]string{"type": "string", "description": "Base64-encoded file content."},
 						"s3_object_key": map[string]string{"type": "string", "description": "object_key from create_attachment_upload_url, after the file was PUT to its upload_url."},
-						"filename":      map[string]string{"type": "string", "description": "Filename in YouTrack, e.g. 'screenshot.png'. Must match the name used in ![](...) references."},
+						"filename":      map[string]string{"type": "string", "description": "e.g. 'screenshot.png', the name used in ![](...)."},
 						"mime_type":     map[string]string{"type": "string", "description": "MIME type, e.g. 'image/png'."},
 					},
 				},
@@ -58,7 +51,7 @@ var addYoutrackCommentToolSchema = map[string]interface{}{
 			"visible_to_groups": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]string{"type": "string"},
-				"description": "Optional. YouTrack user group names (or IDs) allowed to see the comment. Omit for the default visibility (everyone who can see the ticket).",
+				"description": "Group names or IDs allowed to see it. Omit for everyone who sees the ticket.",
 			},
 			"resolve_mentions": map[string]string{
 				"type":        "boolean",
