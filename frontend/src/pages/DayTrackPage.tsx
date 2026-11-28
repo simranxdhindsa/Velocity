@@ -35,6 +35,13 @@ import {
   CategoryChips, TaskNameInput, MicButton, ClockDisplay,
 } from './DayTrackShared'
 
+// Category label on each row. Lives outside the page: defined inside, React would see a new
+// component on every render and rebuild every label, every second while the timer runs.
+const CatPill = memo(function CatPill({ cat, categories }: { cat: string; categories: string[] }) {
+  const c = catColor(cat, categories)
+  return <span className="dt-cat-pill" style={{ background: c + '20', color: c }}>{cat}</span>
+})
+
 export function DayTrackPage() {
   const { config: wfConfig } = useWorkflowConfig('youtrack')
   const [date, setDate] = useState<string>(toDateStr(new Date()))
@@ -1329,13 +1336,6 @@ ${aiSummaryBlock}
   })
 
 
-  // ── Category pill renderer ────────────────────────────────────────────────────
-
-  function CatPill({ cat }: { cat: string }) {
-    const c = catColor(cat, categories)
-    return <span className="dt-cat-pill" style={{ background: c + '20', color: c }}>{cat}</span>
-  }
-
   // ── Render ────────────────────────────────────────────────────────────────────
 
 
@@ -1895,7 +1895,7 @@ ${aiSummaryBlock}
                                 </span>
                               </div>
                             </td>
-                            <td><CatPill cat={e.category} /></td>
+                            <td><CatPill cat={e.category} categories={categories} /></td>
                             <td className="dt-td-time">{e.start_time || '—'}</td>
                             <td className="dt-td-time">{e.end_time || '—'}</td>
                             <td>{displayDur != null
@@ -1984,7 +1984,7 @@ ${aiSummaryBlock}
                                   {s.notes && <span className="dt-td-note">{s.notes}</span>}
                                 </div>
                               </td>
-                              <td><CatPill cat={s.category} /></td>
+                              <td><CatPill cat={s.category} categories={categories} /></td>
                               <td className="dt-td-time">{s.start_time || '—'}</td>
                               <td className="dt-td-time">{s.end_time || '—'}</td>
                               <td>{s.duration_mins != null
@@ -2064,7 +2064,7 @@ ${aiSummaryBlock}
                           {p.name}
                           {p.notes && <span className="dt-td-note">{p.notes}</span>}
                         </td>
-                        <td><CatPill cat={p.category} /></td>
+                        <td><CatPill cat={p.category} categories={categories} /></td>
                         <td className="dt-td-time">{p.scheduled_time || '—'}</td>
                         <td>
                           <span className="dt-status" style={{ background: whenColor + '20', color: whenColor }}>
