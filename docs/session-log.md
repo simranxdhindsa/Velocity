@@ -101,3 +101,10 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - The MCP instructions now make the agent ask name, dates and which columns to carry over (to do, in progress, blocked, or custom) before creating, then move the picked tickets in one confirmed step. Bugs, Regressions, Hotfixes and Enhancements are always added.
 - Checked live, read-only, on Ardoise Board: Sprint 17, 2026-12-07 to 2026-12-18.
 
+
+## 2026-11-29: Day Track review and fixes
+- Full code review of Day Track (page, API, Slack scanner, YouTrack sync, auto-send, MCP tools) found 16 bugs; 15 fixed on branch `fix/daytrack-review`, one commit each. The midnight "12:05 PM" one didn't reproduce on current Chrome, so no change.
+- Data loss: one-step move endpoints between Today's Log and Planned; a reopened ticket's taken ref no longer makes a save do nothing; deleted-ticket cleanup scoped to today's unsent entries and only on a confirmed deletion; the in-progress sync only cleans up its own rows.
+- Times: YouTrack sync, Slack scan, auto-send, endpoint default dates and the page now use the user's Day Track timezone instead of UTC or a hardcoded India time.
+- Also: whole-word Slack keywords, character-safe ticket name cuts, report in time order, fewer YouTrack calls, no em dash in the Slack report, MCP logs via slog.
+- Known, not from this work: `TestDayTrackArgsErrorIsReadable` and `TestPrettyRequestLine` already fail on dev. `DayTrackPage.tsx` and `daytrack_handler.go` are still over the 700 line limit.
