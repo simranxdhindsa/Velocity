@@ -524,18 +524,6 @@ func (h *DayTrackHandler) CreateEntry(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// A reopened ticket comes back with a ref Today's Log already holds from the first time it
-	// was finished. Keep the source and ticket link but drop the ref, or the insert saves nothing.
-	if body.ExternalRef != "" {
-		taken, err := h.repo.EntryExistsByExternalRef(r.Context(), userID, body.ExternalRef)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if taken {
-			body.ExternalRef = ""
-		}
-	}
 	// Preserves YouTrack lineage when a planned/carried item is resumed (started) back
 	// into Today's Log, so a second carry-forward still recognizes it as YouTrack-sourced.
 	entry, err := h.repo.CreateEntrySourced(r.Context(), userID, body.Date, body.Name, body.Category,
@@ -658,17 +646,6 @@ func (h *DayTrackHandler) CreatePlanned(w http.ResponseWriter, r *http.Request) 
 	if body.Status == "" {
 		body.Status = "planned"
 	}
-	// Same as CreateEntry: a ref Planned already holds would make the insert save nothing.
-	if body.ExternalRef != "" {
-		taken, err := h.repo.PlannedExistsByExternalRef(r.Context(), userID, body.ExternalRef)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if taken {
-			body.ExternalRef = ""
-		}
-	}
 	item, err := h.repo.CreatePlanned(r.Context(), userID, body.Date, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status, body.EntrySource, body.ExternalRef, body.YoutrackIssueID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -691,12 +668,13 @@ func (h *DayTrackHandler) UpdatePlanned(w http.ResponseWriter, r *http.Request) 
 		WhenType      string `json:"when_type"`
 		Notes         string `json:"notes"`
 		Status        string `json:"status"`
+		EntryDate     string `json:"entry_date"` // optional: moves the item to another day
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	item, err := h.repo.UpdatePlanned(r.Context(), id, userID, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status)
+	item, err := h.repo.UpdatePlanned(r.Context(), id, userID, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status, body.EntryDate)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

@@ -572,6 +572,33 @@ func TestMCPDayTrackE2E(t *testing.T) {
 		}
 	})
 
+	t.Run("a ticket finished, sent back by QA and finished again is logged both times", func(t *testing.T) {
+		me.t, other.t = t, t
+		ctx := context.Background()
+		issue := "E2EREOPEN-1"
+		// What the YouTrack sync does each time the ticket is In Progress: a Planned item with
+		// the same ref. The second finish finds that ref already in Today's Log from the first.
+		finish := func() string {
+			item, err := mcpDayTrackRepo.CreatePlanned(ctx, me.userID, today, "E2E reopened "+issue, "Testing", "", "", "",
+				"today", "", "in_progress", "youtrack", "yt-inprogress-"+issue, &issue)
+			if err != nil || item == nil {
+				t.Fatalf("planned: %v %v", item, err)
+			}
+			_, d := me.mustTool("update_daytrack_entry", map[string]any{"entry_id": item.ID, "status": "done"})
+			entry, _ := d["item"].(map[string]any)
+			return dtField(entry, "id")
+		}
+		first, second := finish(), finish()
+		if first == "" || second == "" || first == second {
+			t.Fatalf("each finish needs its own entry, got %q and %q", first, second)
+		}
+		for _, id := range []string{first, second} {
+			if e, err := mcpDayTrackRepo.FindEntry(ctx, id, me.userID); err != nil || e == nil {
+				t.Fatalf("entry %s is missing from Today's Log: %v", id, err)
+			}
+		}
+	})
+
 	t.Run("send needs a channel", func(t *testing.T) {
 		me.t, other.t = t, t
 		if _, _, ok := me.tool("send_daytrack", map[string]any{}); ok {

@@ -25,7 +25,7 @@ import { useWorkflowConfig } from '../hooks/useWorkflowConfig'
 import '../styles/pages/daytrack.css'
 import {
   DEFAULT_CATS, REPORT_EXCLUDED_CATS, NOT_IN_PROGRESS_CATS,
-  catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, clockHHMM, setDayTrackTimezone, timeToMins,
+  catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, clockHHMM, setDayTrackTimezone, nextDay, timeToMins,
   addMinute, calcDuration, minsLabel, truncateChannel, statusLabel,
   nearestAllowedCategory, plannedStatusLabel, dtRelativeTime, detectCategory,
   type Toast,
@@ -34,6 +34,13 @@ import {
   ToastContainer, MonthPicker, useIsDesktopWidth, DraggableRow, DroppableTBody,
   CategoryChips, TaskNameInput, MicButton, ClockDisplay,
 } from './DayTrackShared'
+
+// Category label on each row. Lives outside the page: defined inside, React would see a new
+// component on every render and rebuild every label, every second while the timer runs.
+const CatPill = memo(function CatPill({ cat, categories }: { cat: string; categories: string[] }) {
+  const c = catColor(cat, categories)
+  return <span className="dt-cat-pill" style={{ background: c + '20', color: c }}>{cat}</span>
+})
 
 export function DayTrackPage() {
   const { config: wfConfig } = useWorkflowConfig('youtrack')
@@ -59,6 +66,7 @@ export function DayTrackPage() {
   // Slack config state
   const [slackCfg, setSlackCfg] = useState<DayTrackSlackConfig | null>(null)
   const [slackCfgLoading, setSlackCfgLoading] = useState(false)
+  const [tzReady, setTzReady] = useState(false) // true once the user's Day Track timezone is known (or failed to load)
   const [slackCfgSaving, setSlackCfgSaving] = useState(false)
   const [slackChannels, setSlackChannels] = useState<{id: string; name: string}[]>([])
   const [channelsLoading, setChannelsLoading] = useState(false)
@@ -272,13 +280,17 @@ export function DayTrackPage() {
     dayTrackApi.getAllowedCategoryEmoji().then(setAllowedEmojis).catch(() => {})
   }, [])
 
-  // Auto-sync YouTrack once per page open, only when viewing today — silent (no toasts),
-  // deliberately runs once on mount only (not on every date change / not on an interval).
+  // Auto-sync YouTrack once per page open, only when viewing today, silent (no toasts). It
+  // waits for the user's timezone: run any earlier and "today" is India's date, which for
+  // someone behind India can be tomorrow and would move their open tickets onto tomorrow.
+  const syncedOnOpen = useRef(false)
   useEffect(() => {
+    if (!tzReady || syncedOnOpen.current) return
+    syncedOnOpen.current = true
     if (date !== toDateStr(new Date())) return
     dayTrackApi.scanYouTrackTickets(date).then(() => loadAll()).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [tzReady])
 
   // Live-refresh: when a YouTrack ticket's state changes, or a ticket referenced by today's
   // entries is confirmed deleted (pushed by the backend's webhook-triggered check), reload
@@ -678,14 +690,27 @@ export function DayTrackPage() {
   }
 
 
+  // Moves everything still open in Planned & Carry Over to the next day: each item gets that
+  // day's date, so it leaves this day and shows up there. Tickets the YouTrack sync tracks stay,
+  // because the next sync puts them back on today while the ticket is in progress.
   async function carryAllUnfinished() {
-    const active = entries.filter(e => e.status === 'active' && !e.parent_entry_id)
-    try {
-      for (const e of active) {
-        await carryEntry(e)
-      }
-      toast(`${active.length} task(s) carried to tomorrow`)
-    } catch { toast('Failed to carry tasks', 'warn') }
+    const open = planned.filter(p => !p.id.startsWith('temp-') && !(p.external_ref ?? '').startsWith('yt-inprogress-'))
+    if (open.length === 0) { toast('Nothing left to carry', 'info'); return }
+    const tomorrow = nextDay(date)
+    const moved = new Set<string>()
+    for (const p of open) {
+      try {
+        await dayTrackApi.updatePlanned(p.id, {
+          name: p.name, category: p.category, scheduled_time: p.scheduled_time,
+          start_time: p.start_time, end_time: p.end_time, when_type: 'today',
+          notes: p.notes, status: p.status, entry_date: tomorrow,
+        })
+        moved.add(p.id)
+      } catch { /* counted below */ }
+    }
+    setPlanned(prev => prev.filter(p => !moved.has(p.id)))
+    if (moved.size === open.length) toast(`${moved.size} task(s) carried to tomorrow`)
+    else toast(`${moved.size} of ${open.length} tasks carried to tomorrow, some failed`, 'warn')
   }
 
   function openEdit(entry: DayTrackEntry) {
@@ -845,6 +870,7 @@ export function DayTrackPage() {
       setSlackCfg({ channel_id: '', channel_name: '', slack_user_id: '', keyword_rules: DEFAULT_KEYWORD_RULES, enabled: true, dest_channel_id: '', dest_channel_name: '', timezone: 'Asia/Kolkata', auto_send_enabled: false })
     } finally {
       setSlackCfgLoading(false)
+      setTzReady(true)
     }
   }
 
@@ -1031,6 +1057,9 @@ export function DayTrackPage() {
       .map(l => l.trim())
       .filter(l => l.startsWith('- ') || l.startsWith('• '))
       .map(l => l.replace(/^[-•]\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1').trim())
+    // Lines are matched to entries by position, so one dropped or merged line would shift every
+    // name after it onto the wrong entry. If the counts differ, keep the original names.
+    if (rephrasedLines.length !== sentEntries.length) return nameMap
     sentEntries.forEach((e, i) => {
       if (i < rephrasedLines.length && rephrasedLines[i]) nameMap.set(e.id, rephrasedLines[i])
     })
@@ -1040,7 +1069,7 @@ export function DayTrackPage() {
   // Build the full structured report (same layout as buildStandup) with • bullets.
   // nameMap optionally substitutes AI-rephrased text for each entry's name.
   function buildReportText(sourceEntries: DayTrackEntry[], nameMap: Map<number, string>): string {
-    const today = fmtDate(new Date(date))
+    const today = fmtDate(date)
     const parents = sourceEntries.filter(e => !e.parent_entry_id)
 
     const catHeading = (cat: string): string => {
@@ -1102,7 +1131,7 @@ export function DayTrackPage() {
     let start: string, end: string, rangeLabel: string
     if (exportMode === 'today') {
       start = date; end = date
-      rangeLabel = fmtDate(new Date(date + 'T00:00:00'))
+      rangeLabel = fmtDate(date)
     } else if (exportMode === 'month') {
       start = `${exportMonth}-01`
       const [y, m] = exportMonth.split('-').map(Number)
@@ -1118,12 +1147,7 @@ export function DayTrackPage() {
     if (exportMode === 'today') {
       allEntries = [...entries]
     } else {
-      const token = localStorage.getItem('token')
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/daytrack/entries/range?start=${start}&end=${end}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      if (!res.ok) throw new Error('Failed to fetch range')
-      allEntries = await res.json()
+      allEntries = await dayTrackApi.getEntriesRange(start, end)
     }
     if (!exportBreaks) allEntries = allEntries.filter(e => e.category !== 'Breaks')
 
@@ -1162,7 +1186,7 @@ export function DayTrackPage() {
         if (!byDate.has(e.entry_date)) byDate.set(e.entry_date, [])
         byDate.get(e.entry_date)!.push(e)
       })
-      const fmtDateStr = (d: string) => fmtDate(new Date(d + 'T00:00:00'))
+      const fmtDateStr = (d: string) => fmtDate(d)
       const renderExportRows = (dayEntries: DayTrackEntry[]) => {
         const dayParents = dayEntries.filter(e => !e.parent_entry_id)
         const daySubs = new Map<string, DayTrackEntry[]>()
@@ -1326,16 +1350,8 @@ ${aiSummaryBlock}
   })
 
 
-  // ── Category pill renderer ────────────────────────────────────────────────────
-
-  function CatPill({ cat }: { cat: string }) {
-    const c = catColor(cat, categories)
-    return <span className="dt-cat-pill" style={{ background: c + '20', color: c }}>{cat}</span>
-  }
-
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  const dateObj = new Date(date + 'T00:00:00')
 
   return (
     <div className="dt-page">
@@ -1379,7 +1395,7 @@ ${aiSummaryBlock}
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
                 </svg>
-                <span>{fmtDate(dateObj)}</span>
+                <span>{fmtDate(date)}</span>
               </button>
               {calOpen && calPos && createPortal((() => {
                 const y = calDate.getFullYear(), m = calDate.getMonth()
@@ -1893,7 +1909,7 @@ ${aiSummaryBlock}
                                 </span>
                               </div>
                             </td>
-                            <td><CatPill cat={e.category} /></td>
+                            <td><CatPill cat={e.category} categories={categories} /></td>
                             <td className="dt-td-time">{e.start_time || '—'}</td>
                             <td className="dt-td-time">{e.end_time || '—'}</td>
                             <td>{displayDur != null
@@ -1982,7 +1998,7 @@ ${aiSummaryBlock}
                                   {s.notes && <span className="dt-td-note">{s.notes}</span>}
                                 </div>
                               </td>
-                              <td><CatPill cat={s.category} /></td>
+                              <td><CatPill cat={s.category} categories={categories} /></td>
                               <td className="dt-td-time">{s.start_time || '—'}</td>
                               <td className="dt-td-time">{s.end_time || '—'}</td>
                               <td>{s.duration_mins != null
@@ -2062,7 +2078,7 @@ ${aiSummaryBlock}
                           {p.name}
                           {p.notes && <span className="dt-td-note">{p.notes}</span>}
                         </td>
-                        <td><CatPill cat={p.category} /></td>
+                        <td><CatPill cat={p.category} categories={categories} /></td>
                         <td className="dt-td-time">{p.scheduled_time || '—'}</td>
                         <td>
                           <span className="dt-status" style={{ background: whenColor + '20', color: whenColor }}>
@@ -2456,7 +2472,7 @@ ${aiSummaryBlock}
             </div>
 
             {exportMode === 'today' && (
-              <div className="dt-export-today-label">{fmtDate(new Date(date + 'T00:00:00'))}</div>
+              <div className="dt-export-today-label">{fmtDate(date)}</div>
             )}
             {exportMode === 'month' && (
               <MonthPicker value={exportMonth} onChange={setExportMonth} />

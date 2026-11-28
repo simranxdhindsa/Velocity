@@ -106,15 +106,6 @@ func freeExternalRef(ctx context.Context, tx pgx.Tx, table, userID, ref string) 
 	return ref, nil
 }
 
-// PlannedExistsByExternalRef reports whether a Planned & Carry Over item already holds ref.
-func (r *DayTrackRepository) PlannedExistsByExternalRef(ctx context.Context, userID, ref string) (bool, error) {
-	var exists bool
-	err := GetPool().QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM daytrack_planned WHERE user_id=$1 AND external_ref=$2)`,
-		userID, ref).Scan(&exists)
-	return exists, err
-}
-
 // CompletePlanned moves a Planned & Carry Over item into Today's Log as done. done carries the
 // values for the new entry; the item's source and ticket links come across with it.
 func (r *DayTrackRepository) CompletePlanned(ctx context.Context, item *DayTrackPlanned, done DayTrackEntry) (*DayTrackEntry, error) {
