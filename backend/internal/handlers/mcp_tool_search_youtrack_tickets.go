@@ -14,43 +14,40 @@ import (
 
 var searchYoutrackTicketsToolSchema = map[string]interface{}{
 	"name": "search_youtrack_tickets",
-	"description": "Searches YouTrack tickets by free text and/or filters — use this when the user does NOT give an exact ticket ID " +
-		"(e.g. 'find the cost tracking ticket assigned to Suryansh in the current sprint'). For an exact ID like ARD-123, use get_youtrack_ticket instead, it's faster. " +
-		"'query' matches against summary/description text. To filter by assignee, first resolve the person's name to a YouTrack login via get_developer_configs, then pass assignee_login. " +
-		"To scope to a sprint, pass sprint_name exactly as returned by get_sprints, or the literal string 'current' for the active sprint. " +
-		"Also filters by priority, type, subsystem, reporter, created/updated date (e.g. updated_since '7d' or '2026-10-01'), and unresolved_only. " +
-		"For anything the filters don't cover, pass a raw YouTrack query fragment in 'yql' (e.g. 'has: comments', 'tag: Hotfix', 'commented: {Last week}'); it is combined with the other filters. " +
-		"Returns matching tickets (id_readable, summary, status, priority, type, subsystem, epic, assignee, reporter, created, updated, url). Results are sorted by sort_by (default: most recently updated first), up to `limit` results. To list the tickets of one epic, pass yql 'subtask of: ARD-123'. Tickets with type Epic and subsystem Epic are feature epics: headings that sit in the current and upcoming sprints only for the board's rows, so skip them when counting or listing a sprint's work (don't filter with 'Type: -Epic', that also drops tickets with no type).",
+	"description": "Searches YouTrack tickets by text and filters, when the user gives no exact ID (for an ID like ARD-123 use get_youtrack_ticket). " +
+		"For an assignee, resolve the name to a login with get_developer_configs first. sprint_name comes from get_sprints, or 'current'. " +
+		"Anything the filters don't cover goes in yql, e.g. 'tag: Hotfix', or 'subtask of: ARD-123' for one epic's tickets. Most recently updated first by default. " +
+		"Tickets with type Epic and subsystem Epic are feature epics, row headings on the board: skip them when counting or listing a sprint's work (don't filter with 'Type: -Epic', that also drops tickets with no type).",
 	"inputSchema": map[string]interface{}{
 		"type": "object",
 		"properties": map[string]interface{}{
 			"query": map[string]string{
 				"type":        "string",
-				"description": "Free text keywords to match in the ticket summary/description, e.g. 'cost tracking'. Omit to list tickets matching only the other filters.",
+				"description": "Words to match in the summary or description. Omit to use only the filters.",
 			},
 			"assignee_login": map[string]string{
 				"type":        "string",
-				"description": "YouTrack login of the assignee to filter by. Resolve display names via get_developer_configs first.",
+				"description": "Assignee's YouTrack login, from get_developer_configs.",
 			},
 			"sprint_name": map[string]string{
 				"type":        "string",
-				"description": "Exact sprint name from get_sprints, or 'current' for the active sprint. Omit to search across all sprints.",
+				"description": "Sprint name from get_sprints, or 'current'. Omit for all sprints.",
 			},
 			"state": map[string]string{
 				"type":        "string",
-				"description": "Filter by workflow state, e.g. 'In Progress', 'To Do', 'Closed'. Omit to include all states.",
+				"description": "Workflow state, e.g. 'In Progress'. Omit for all.",
 			},
 			"priority": map[string]string{
 				"type":        "string",
-				"description": "Filter by priority, using the exact value as it appears in this YouTrack project (copy it from a ticket's 'priority' in get_youtrack_ticket/search results; values are project-specific, don't guess).",
+				"description": "Exact value as used in this project, copied from a ticket. Don't guess.",
 			},
 			"type": map[string]string{
 				"type":        "string",
-				"description": "Filter by ticket type, using the exact value from this project (e.g. a ticket's 'type' in search results; values are project-specific).",
+				"description": "Exact value as used in this project.",
 			},
 			"subsystem": map[string]string{
 				"type":        "string",
-				"description": "Filter by subsystem, using the exact value from this project (e.g. a ticket's 'subsystem' in search results; values are project-specific).",
+				"description": "Exact value as used in this project.",
 			},
 			"reporter_login": map[string]string{
 				"type":        "string",
@@ -58,19 +55,19 @@ var searchYoutrackTicketsToolSchema = map[string]interface{}{
 			},
 			"updated_since": map[string]string{
 				"type":        "string",
-				"description": "Only tickets updated on/after this point. Either a date 'YYYY-MM-DD' or a relative 'Nd' (e.g. '7d' = last 7 days).",
+				"description": "'YYYY-MM-DD' or 'Nd', e.g. '7d'.",
 			},
 			"created_since": map[string]string{
 				"type":        "string",
-				"description": "Only tickets created on/after this point. Either 'YYYY-MM-DD' or a relative 'Nd'.",
+				"description": "'YYYY-MM-DD' or 'Nd'.",
 			},
 			"unresolved_only": map[string]string{
 				"type":        "boolean",
-				"description": "true to exclude resolved tickets and any state the Velocity workflow config marks as closed.",
+				"description": "true leaves out resolved and closed tickets.",
 			},
 			"yql": map[string]string{
 				"type":        "string",
-				"description": "Raw YouTrack query fragment appended to the other filters, for anything not covered above, e.g. 'has: comments', 'tag: Hotfix', 'commented: {Last week}'.",
+				"description": "Raw YouTrack query added to the filters.",
 			},
 			"sort_by": map[string]interface{}{
 				"type":        "string",
