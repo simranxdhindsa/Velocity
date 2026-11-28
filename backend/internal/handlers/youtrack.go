@@ -4316,10 +4316,8 @@ func (h *YouTrackHandler) logYouTrackCreationToDayTrack(ctx context.Context, iss
 	now := nowIST()
 	timeStr := now.Format("3:04 PM")
 	dateStr := now.Format("2006-01-02")
-	entryName := issueID + ": " + summary
-	if len(entryName) > 120 {
-		entryName = entryName[:117] + "..."
-	}
+	// Cut by character, not byte, or an emoji or curly quote is split and the save fails.
+	entryName := truncate(issueID+": "+summary, 119)
 	extRef := "yt-create-" + issueID
 	entry, err := h.dayTrackRepo.CreateEntrySourced(ctx, userID, dateStr,
 		entryName, "Tickets Created",
