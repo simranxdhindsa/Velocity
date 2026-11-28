@@ -150,6 +150,10 @@ func dtNewUser(t *testing.T, srv *httptest.Server, tag string) *dtClient {
 	if err != nil {
 		t.Fatalf("token: %v", err)
 	}
+	// Mark the token as on the current tools, so results carry no reconnect note.
+	if err := database.NewMCPTokenRepository().SetToolsVersion(ctx, token, mcpToolsVersion); err != nil {
+		t.Fatalf("tools version: %v", err)
+	}
 	return &dtClient{t: t, url: srv.URL, token: token, userID: id}
 }
 

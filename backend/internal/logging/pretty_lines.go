@@ -46,6 +46,14 @@ func describe(p *painter, r slog.Record, f *fields) (icon, body string, detail [
 	case "db query canceled":
 		f.take("duration_ms")
 		return "🗄️ ", "Database query canceled", []string{"SQL: " + f.take("sql")}
+	case "mcp client on old tools":
+		v := f.take("tools_version")
+		if v == "" {
+			v = "unknown (loaded before version tracking)"
+		}
+		return "🔄", "MCP client is on old tools, asked the user to reconnect", []string{"Last loaded tools version " + v}
+	case "mcp client loaded new tools":
+		return "🔄", "MCP client loaded the latest tools", []string{"Tools version " + f.take("tools_version")}
 	case "slow db query":
 		return "🐢", "Slow database query, took " + p.yellow(humanDuration(f.take("duration_ms"))), []string{"SQL: " + f.take("sql")}
 	}

@@ -115,3 +115,8 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - AI-reworded exports keep names on the right entries (ignored when the AI line count differs); `CatPill` moved out of the page; Carry All Unfinished moves open Planned items to the next day; exports use `dayTrackApi.getEntriesRange`; unused ref checks removed; opt-in e2e case for a ticket finished twice.
 - Kept as is on purpose: typo-tolerant Slack keywords and "will be back" read as back.
 - The first day after deploy, a ticket already verified that day can get one extra Verified entry because the key format changed.
+
+## 2026-12-01: MCP tells clients to reconnect after tool changes
+- Each MCP token now stores a fingerprint of the tool list and instructions it last loaded (`user_mcp_tokens.tools_version`, set on `tools/list`). When it differs from the server's (`mcpToolsVersion` in `mcp_tools_version.go`), every tool result gets one extra text block asking the assistant to tell the user to reconnect Velocity. Reconnecting reloads the tools and the note stops.
+- Chosen over `notifications/tools/list_changed` because claude.ai breaks on the GET stream that push needs (see the `initialize` comment in `mcp.go`).
+- On the first deploy every client sees the note once, since no token has a fingerprint yet. Checked end to end against a throwaway local Postgres; the dev database wasn't reachable from here.
