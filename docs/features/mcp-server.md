@@ -43,7 +43,7 @@ Each file object declares `download_url`, `file_id`, `mime_type`, and `file_name
 
 Existing `file_url`, `file_base64`, and `s3_object_key` inputs remain available for other clients. Use only one source per ticket attachment; comment `files` are appended to any legacy `attachments`. For inline comment images, reference the supplied filename with `![](screenshot.png)`.
 
-After deploying the backend, refresh the ChatGPT integration's tools (or reconnect it if necessary) so the new file inputs are discovered. Verify with a newly uploaded screenshot, then check the attachment in YouTrack; local tests do not verify ChatGPT's live file handoff.
+After deploying the backend, ChatGPT is told to reconnect on its next tool call (see [Tool changes reach connected apps](#tool-changes-reach-connected-apps)), which loads the new file inputs. Verify with a newly uploaded screenshot, then check the attachment in YouTrack; local tests do not verify ChatGPT's live file handoff.
 
 ### `read_slack_messages` / `get_slack_mentions` notes (read-only)
 
@@ -245,6 +245,16 @@ A bare "10" is refused, since guessing AM or PM logs the wrong half of the day. 
 **`send_daytrack`** posts only to the channel in the user's Day Track settings, through `postDayTrackUpdate`: first send posts, later sends edit in place. `preview: true` returns the exact text without posting. Today's date syncs from YouTrack first, like the auto-send, because nobody may have opened the page. That needs `MCPHandler.UseDayTrack` (wired in `main.go`). The sync drops in-progress ticket items that are no longer open. Other write tools warn when that day's report is already in Slack, because they don't edit it.
 
 **Regression:** `VELOCITY_E2E_DAYTRACK=1 go test -race ./internal/handlers -run TestMCPDayTrackE2E -v -count=1` runs real JSON-RPC with Bearer tokens on the dev database as throwaway users, with a fake YouTrack server so no ticket moves. Add `VELOCITY_E2E_SLACK_SEND=1` for the real send (#velocity-app only, deleted afterwards). It refuses any database but `dev_velocity`.
+
+### Tool changes reach connected apps
+
+Apps load the tool list once when they connect, so after a deploy that adds, removes or edits a tool they keep the old list until they reconnect. Nobody has to tell users by hand:
+- `mcpToolsVersion` (`mcp_tools_version.go`) is a short fingerprint of `mcpTools` plus `mcpServerInstructions`, computed at startup. It changes only when a tool or the instructions change, not on every deploy.
+- Each token row stores the fingerprint its app last loaded (`user_mcp_tokens.tools_version`), saved on `tools/list`.
+- When the stored fingerprint differs, every tool result gets one extra text block (`mcpToolsUpdatedNote`) asking the assistant to tell the user, once per conversation, to reconnect Velocity. A JSON-RPC error, such as "unknown tool" for a removed or renamed tool, gets it on its message. Reconnecting calls `tools/list` again and the note stops.
+- Push notifications (`notifications/tools/list_changed`) are not used, because they need the GET stream that claude.ai breaks on (see the `initialize` comment in `mcp.go`).
+- Limits: the note shows on the next tool call, not at deploy time. A hand-made token (`client_id` `manual`) pasted into two apps shares one fingerprint, so reconnecting one clears the note for both. Right after this shipped every app saw the note once, since no token had a fingerprint yet.
+- Test helpers that make tokens (`dtNewUser`) mark them as current, so results carry no note. `TestToolsUpdatedNoteE2E` (`VELOCITY_E2E_MCP=1`) checks the full flow against a database.
 
 ### Server instructions (`mcp_instructions.go`)
 
