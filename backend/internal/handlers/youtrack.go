@@ -3759,6 +3759,7 @@ func (h *YouTrackHandler) checkTodayDeletedTickets(ctx context.Context, trigger 
 
 	postedByUser := make(map[string]bool)
 	checked := make(map[string]bool)
+	gone := newYTDeletionChecker(client, false) // fresh: a webhook may mean it was just deleted
 	deletedCount := 0
 	for _, link := range links {
 		if checked[link.IssueID] {
@@ -3775,13 +3776,11 @@ func (h *YouTrackHandler) checkTodayDeletedTickets(ctx context.Context, trigger 
 		}
 		checked[link.IssueID] = true
 
-		if _, err := client.GetIssue(ctx, link.IssueID); err == nil {
-			continue // still exists — nothing to do
-		} else if err.Error() != "YouTrack resource not found" {
-			continue // ambiguous failure (network/auth/rate-limit) — leave it alone
+		if !gone.gone(ctx, link.IssueID) {
+			continue // still there, or not provably deleted, so leave it alone
 		}
 
-		if pruneErr := h.dayTrackRepo.PruneEntriesForDeletedIssue(ctx, link.IssueID); pruneErr != nil {
+		if pruneErr := h.dayTrackRepo.PruneEntriesForDeletedIssue(ctx, link.IssueID, today); pruneErr != nil {
 			log.Printf("[DayTrack Webhook] ✗ %s confirmed deleted on YouTrack but failed to prune: %v", link.IssueID, pruneErr)
 			continue
 		}
@@ -4092,19 +4091,6 @@ func devEnvFromState(fromState, toState string) (env, extSuffix, label string, o
 	return "", "", "", false
 }
 
-// nowIST returns the current time in Asia/Kolkata. The DayTrack entries below are
-// formatted and stored as plain "3:04 PM" wall-clock strings (no timezone info), so a
-// bare time.Now() renders in whatever zone the server process happens to run in — on
-// this project's server that's UTC, which showed up as entries logged ~5:30 early.
-// Falls back to time.Now() (UTC) if the zone database entry is somehow unavailable.
-func nowIST() time.Time {
-	loc, err := time.LoadLocation("Asia/Kolkata")
-	if err != nil {
-		return time.Now()
-	}
-	return time.Now().In(loc)
-}
-
 // logYouTrackTestedToDayTrack logs a "Verified on <env>" DayTrack entry for the person who moved the ticket.
 func (h *YouTrackHandler) logYouTrackTestedToDayTrack(ctx context.Context, issueID, summary, moverName, fromState, toState string) {
 	env, extSuffix, ok := testedEnvFromState(fromState, toState)
@@ -4119,7 +4105,7 @@ func (h *YouTrackHandler) logYouTrackTestedToDayTrack(ctx context.Context, issue
 		log.Printf("[YouTrack Webhook] DayTrack tested log: no user found for mover %q: %v", moverName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 	entryName := issueID + ": Verified on " + env
 	if summary != "" {
 		full := issueID + ": " + summary + " – Verified on " + env
@@ -4127,7 +4113,8 @@ func (h *YouTrackHandler) logYouTrackTestedToDayTrack(ctx context.Context, issue
 			entryName = full
 		}
 	}
-	extRef := "yt-tested-" + issueID + "-" + extSuffix
+	// The day is part of the key: a re-test after a bounce, on a later day, is new work.
+	extRef := "yt-tested-" + issueID + "-" + extSuffix + "-" + now.Format("20060102")
 	entry, err := h.dayTrackRepo.CreateEntrySourced(ctx, userID, now.Format("2006-01-02"),
 		entryName, "Testing",
 		now.Format("3:04 PM"), now.Format("3:04 PM"), nil, "", "done", nil,
@@ -4176,7 +4163,7 @@ func (h *YouTrackHandler) logYouTrackDevToDayTrack(ctx context.Context, issueID,
 		log.Printf("[YouTrack Webhook] DayTrack dev log SKIPPED for %s: mover %q owns a subsystem but has no Velocity account (no matching users.name) — %v", issueID, moverName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 
 	// Start time = the most recent time this ticket entered the state it's leaving right
 	// now (fromState) — e.g. the latest "→ In Progress" transition. ORDER BY ... DESC LIMIT 1
@@ -4190,10 +4177,7 @@ func (h *YouTrackHandler) logYouTrackDevToDayTrack(ctx context.Context, issueID,
 		WHERE issue_id = $1 AND to_state = $2
 		ORDER BY transitioned_at DESC LIMIT 1
 	`, issueID, fromState).Scan(&lastEnteredAt); err == nil {
-		loc, _ := time.LoadLocation("Asia/Kolkata")
-		if loc != nil {
-			lastEnteredAt = lastEnteredAt.In(loc)
-		}
+		lastEnteredAt = lastEnteredAt.In(now.Location())
 		startTime = lastEnteredAt
 		mins := int(now.Sub(lastEnteredAt).Minutes())
 		if mins > 0 {
@@ -4277,7 +4261,7 @@ func (h *YouTrackHandler) logYouTrackRejectedToDayTrack(ctx context.Context, iss
 		log.Printf("[YouTrack Webhook] DayTrack rejected log: no user found for mover %q: %v", moverName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 	entryName := fmt.Sprintf("%s: QA Rejected — %s → %s", issueID, fromState, toState)
 	if summary != "" {
 		full := fmt.Sprintf("%s: %s – QA Rejected (%s → %s)", issueID, summary, fromState, toState)
@@ -4285,8 +4269,9 @@ func (h *YouTrackHandler) logYouTrackRejectedToDayTrack(ctx context.Context, iss
 			entryName = full
 		}
 	}
-	// Dedup key includes fromState so re-fires of the same transition don't double-log.
-	extRef := "yt-rejected-" + issueID + "-" + strings.ToLower(strings.ReplaceAll(fromState, " ", "-"))
+	// Dedup key includes fromState and the day, so re-fires of the same transition don't double-log
+	// but a second rejection on a later day does.
+	extRef := "yt-rejected-" + issueID + "-" + strings.ToLower(strings.ReplaceAll(fromState, " ", "-")) + "-" + now.Format("20060102")
 	entry, err := h.dayTrackRepo.CreateEntrySourced(ctx, userID, now.Format("2006-01-02"),
 		entryName, "Testing",
 		now.Format("3:04 PM"), now.Format("3:04 PM"), nil, "", "done", nil,
@@ -4312,13 +4297,11 @@ func (h *YouTrackHandler) logYouTrackCreationToDayTrack(ctx context.Context, iss
 		log.Printf("[YouTrack Webhook] DayTrack creation log: no user found for creator %q: %v", creatorName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 	timeStr := now.Format("3:04 PM")
 	dateStr := now.Format("2006-01-02")
-	entryName := issueID + ": " + summary
-	if len(entryName) > 120 {
-		entryName = entryName[:117] + "..."
-	}
+	// Cut by character, not byte, or an emoji or curly quote is split and the save fails.
+	entryName := truncate(issueID+": "+summary, 119)
 	extRef := "yt-create-" + issueID
 	entry, err := h.dayTrackRepo.CreateEntrySourced(ctx, userID, dateStr,
 		entryName, "Tickets Created",
@@ -4375,7 +4358,9 @@ var (
 // reflects the same fresh YouTrack state a manual click would have pulled in first.
 func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID, scanDate string) (added, skipped, testedAdded, devAdded, inProgressAdded int, err error) {
 	// Validate format
-	scanDay, parseErr := time.ParseInLocation("2006-01-02", scanDate, time.Local)
+	// Times and day bounds are in the user's Day Track timezone: the server runs on UTC.
+	loc, _ := mcpDayTrackTimezone(ctx, userID)
+	scanDay, parseErr := time.ParseInLocation("2006-01-02", scanDate, loc)
 	if parseErr != nil {
 		return 0, 0, 0, 0, 0, errYTScanInvalidDate
 	}
@@ -4421,13 +4406,12 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 			continue
 		}
 
-		createdAt := time.UnixMilli(issue.Created)
+		createdAt := time.UnixMilli(issue.Created).In(loc)
 		timeStr := createdAt.Format("3:04 PM")
 		dateStr := createdAt.Format("2006-01-02")
-		entryName := issueID + ": " + issue.Summary
-		if len(entryName) > 120 {
-			entryName = entryName[:117] + "..."
-		}
+		// Cut by character: a byte cut can split an emoji or curly quote, and the database
+		// rejects the broken text, so the entry would never be saved.
+		entryName := truncate(issueID+": "+issue.Summary, 119)
 		extRef := "yt-create-" + issueID
 
 		entry, createErr := h.dayTrackRepo.CreateEntrySourced(ctx, userID, dateStr,
@@ -4470,7 +4454,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 		if !ok {
 			return
 		}
-		extRef := "yt-tested-" + issueID + "-" + extSuffix
+		extRef := "yt-tested-" + issueID + "-" + extSuffix + "-" + strings.ReplaceAll(dateStr, "-", "") // same key as the webhook
 		if _, dup := seenExtRefs[extRef]; dup {
 			return
 		}
@@ -4551,15 +4535,15 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 			if _, _, ok := testedEnvFromState("", stateName); !ok {
 				continue
 			}
-			updatedAt := time.UnixMilli(issue.Updated)
+			updatedAt := time.UnixMilli(issue.Updated).In(loc)
 			createTestedEntry(issueID, issue.Summary, "", stateName, updatedAt.Format("3:04 PM"), updatedAt.Format("2006-01-02"))
 		}
 	}
 
 	// SECONDARY: date-scoped activities stream for tickets moved by this user but
 	// since touched by someone else (so they'd fall outside the YQL "updated by" filter).
-	todayStart := scanDay.Truncate(24 * time.Hour)
-	todayEnd := todayStart.Add(24 * time.Hour)
+	todayStart := scanDay // midnight in loc; Truncate would snap to UTC midnight
+	todayEnd := todayStart.AddDate(0, 0, 1)
 	activities, actErr := ytClient.GetProjectActivities(ctx, 500, scanDate)
 	if actErr != nil {
 		log.Printf("[ScanYTTickets] GetProjectActivities error: %v", actErr)
@@ -4576,7 +4560,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 			if !idMatch && !loginMatch {
 				continue
 			}
-			actTime := time.UnixMilli(act.Timestamp)
+			actTime := time.UnixMilli(act.Timestamp).In(loc)
 			if actTime.Before(todayStart) || !actTime.Before(todayEnd) {
 				continue
 			}
@@ -4630,7 +4614,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 		if ipErr != nil {
 			log.Printf("[ScanYTTickets] GetIssuesByAssigneeAndState error: %v", ipErr)
 		} else {
-			nowStr := time.Now().Format("3:04 PM")
+			nowStr := time.Now().In(loc).Format("3:04 PM")
 			openIssueIDs := make([]string, 0, len(inProgressIssues))
 			for _, issue := range inProgressIssues {
 				issueID := issue.IDReadable
@@ -4638,10 +4622,9 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 					issueID = issue.ID
 				}
 				openIssueIDs = append(openIssueIDs, issueID)
-				entryName := issueID + ": " + issue.Summary
-				if len(entryName) > 120 {
-					entryName = entryName[:117] + "..."
-				}
+				// Cut by character: a byte cut can split an emoji or curly quote, and the database
+				// rejects the broken text, so the entry would never be saved.
+				entryName := truncate(issueID+": "+issue.Summary, 119)
 				extRef := "yt-inprogress-" + issueID
 				planned, upsertErr := h.dayTrackRepo.UpsertInProgressPlanned(ctx, userID, scanDate,
 					entryName, "Development", nowStr, nowStr, extRef, issueID)

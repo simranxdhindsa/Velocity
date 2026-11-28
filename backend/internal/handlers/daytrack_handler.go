@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -163,6 +164,7 @@ func (h *DayTrackHandler) TriggerSlackScan(w http.ResponseWriter, r *http.Reques
 		LastScannedTS: cfg.LastScannedTS,
 		BotToken:      botToken,
 		KeywordRules:  cfg.KeywordRules,
+		Timezone:      cfg.Timezone, // without it the scan reads every message time as UTC
 	}
 	// Use a detached context — r.Context() is cancelled as soon as the HTTP response is sent.
 	go func() {
@@ -268,7 +270,7 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 		return entries
 	}
 
-	today := istToday()
+	today := mcpDayTrackClockFor(ctx, userID).Today
 	alreadyPosted := false
 	if post, postErr := h.repo.GetDailyPost(ctx, userID, today); postErr == nil && post != nil {
 		alreadyPosted = true
@@ -276,6 +278,7 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 
 	checked := make(map[string]bool) // issueID -> exists
 	deleted := make(map[string]bool)
+	gone := newYTDeletionChecker(client, true)
 	for _, e := range entries {
 		if e.EntrySource != "youtrack" || e.YoutrackIssueID == nil || *e.YoutrackIssueID == "" {
 			continue
@@ -287,22 +290,17 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 		if _, done := checked[issueID]; done {
 			continue
 		}
-		_, err := client.GetIssue(ctx, issueID)
-		if err == nil {
+		// Anything short of a confirmed deletion keeps the entry, don't guess.
+		if !gone.gone(ctx, issueID) {
 			checked[issueID] = true
 			continue
 		}
-		if err.Error() == "YouTrack resource not found" {
-			checked[issueID] = false
-			deleted[issueID] = true
-			if pruneErr := h.repo.PruneEntriesForDeletedIssue(ctx, issueID); pruneErr != nil {
-				log.Printf("[DayTrack Webhook] ✗ %s confirmed deleted on YouTrack (page load check) but failed to prune: %v", issueID, pruneErr)
-			} else {
-				log.Printf("[DayTrack Webhook] ✓ %s deleted on YouTrack → removed its DayTrack entries (page load check)", issueID)
-			}
+		checked[issueID] = false
+		deleted[issueID] = true
+		if pruneErr := h.repo.PruneEntriesForDeletedIssue(ctx, issueID, today); pruneErr != nil {
+			slog.ErrorContext(ctx, "Ticket was deleted in YouTrack but its Day Track entries could not be removed", "ticket", issueID, "error", pruneErr)
 		} else {
-			// Ambiguous failure (network/auth/rate-limit) — keep the entry, don't guess.
-			checked[issueID] = true
+			slog.InfoContext(ctx, "Ticket deleted in YouTrack, removed its Day Track entries for today", "ticket", issueID)
 		}
 	}
 	if len(deleted) == 0 {
@@ -670,12 +668,13 @@ func (h *DayTrackHandler) UpdatePlanned(w http.ResponseWriter, r *http.Request) 
 		WhenType      string `json:"when_type"`
 		Notes         string `json:"notes"`
 		Status        string `json:"status"`
+		EntryDate     string `json:"entry_date"` // optional: moves the item to another day
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	item, err := h.repo.UpdatePlanned(r.Context(), id, userID, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status)
+	item, err := h.repo.UpdatePlanned(r.Context(), id, userID, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status, body.EntryDate)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -811,13 +810,13 @@ func daytracBuildSlackSections(entries []database.DayTrackEntry, displayName str
 
 		item := e.Name
 		if e.Notes != "" {
-			item += " — " + e.Notes
+			item += " (" + e.Notes + ")" // no em dash in anything people read
 		}
 		// Append subtasks as indented nested bullets
 		for _, sub := range subtaskMap[e.ID] {
 			subLine := "\n    ◦ " + sub.Name
 			if sub.Notes != "" {
-				subLine += " — " + sub.Notes
+				subLine += " (" + sub.Notes + ")"
 			}
 			item += subLine
 		}
@@ -847,6 +846,8 @@ func (h *DayTrackHandler) buildDayTrackReportText(ctx context.Context, userID, d
 		return "", err
 	}
 	entries = h.pruneDeletedYouTrackEntries(ctx, userID, entries)
+	// The query sorts times as text ("9:00 AM" after "5:00 PM"), so put the report in clock order.
+	mcpSortEntries(entries)
 
 	customIcons := map[string]string{}
 	if cats, cErr := h.repo.GetCategories(ctx, userID); cErr == nil {
@@ -870,7 +871,7 @@ func (h *DayTrackHandler) buildDayTrackReportText(ctx context.Context, userID, d
 			}
 			item := p.Name
 			if p.Notes != "" {
-				item += " — " + p.Notes
+				item += " (" + p.Notes + ")"
 			}
 			inProgressItems = append(inProgressItems, item)
 		}
@@ -974,7 +975,7 @@ func (h *DayTrackHandler) PostToSlack(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&reqBody)
 	date := strings.TrimSpace(reqBody.Date)
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	displayName := user.Name
 	if dbUser, err2 := h.userRepo.GetByID(r.Context(), user.ID); err2 == nil && dbUser.Name != "" {
@@ -1004,7 +1005,7 @@ func (h *DayTrackHandler) GetSlackPreview(w http.ResponseWriter, r *http.Request
 	}
 	date := strings.TrimSpace(r.URL.Query().Get("date"))
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	displayName := user.Name
 	if dbUser, err2 := h.userRepo.GetByID(r.Context(), user.ID); err2 == nil && dbUser.Name != "" {
@@ -1045,7 +1046,7 @@ func (h *DayTrackHandler) GetSlackPostStatus(w http.ResponseWriter, r *http.Requ
 	}
 	date := strings.TrimSpace(r.URL.Query().Get("date"))
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	post, err := h.repo.GetDailyPost(r.Context(), user.ID, date)
 	if err != nil {
@@ -1074,7 +1075,7 @@ func (h *DayTrackHandler) DeleteSlackPost(w http.ResponseWriter, r *http.Request
 	}
 	date := strings.TrimSpace(r.URL.Query().Get("date"))
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = mcpDayTrackClockFor(r.Context(), user.ID).Today // the user's today, not the server's UTC date
 	}
 	post, err := h.repo.GetDailyPost(r.Context(), user.ID, date)
 	if err != nil {
@@ -1106,54 +1107,71 @@ func (h *DayTrackHandler) DeleteSlackPost(w http.ResponseWriter, r *http.Request
 
 // ── Daily auto-send scheduler ─────────────────────────────────────────────────
 
-// autoSendHour/autoSendMinute are hardcoded (11:50 PM IST) and deliberately not
-// user-configurable — only whether auto-send is on is exposed on the frontend.
+// autoSendHour/autoSendMinute are hardcoded (11:50 PM in each user's own Day Track timezone)
+// and deliberately not user-configurable: only whether auto-send is on is exposed on the page.
 const (
 	autoSendHour   = 23
 	autoSendMinute = 50
 )
 
-// RunDayTrackAutoSendScheduler starts a background goroutine that, once a day at the fixed
-// IST time above, posts each opted-in user's DayTrack update for today (IST) to their
-// configured Slack channel — refreshed against YouTrack first (same prune the page does on
+// autoSendDue reports whether it is the auto-send minute in tz at now, and that local date.
+// An unknown timezone falls back to Asia/Kolkata, the Day Track default.
+func autoSendDue(now time.Time, tz string) (string, bool) {
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
+		loc, _ = time.LoadLocation(mcpDayTrackDefaultTZ)
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	local := now.In(loc)
+	return local.Format("2006-01-02"), local.Hour() == autoSendHour && local.Minute() == autoSendMinute
+}
+
+// autoSendJob is one user's report to send, for their own local date.
+type autoSendJob struct {
+	cfg  database.AutoSendConfig
+	date string
+}
+
+// RunDayTrackAutoSendScheduler starts a background goroutine that, once a day at 11:50 PM in
+// each opted-in user's own timezone, posts their DayTrack update for their today to their
+// configured Slack channel, refreshed against YouTrack first (same prune the page does on
 // load) so the auto-sent update matches what a manual click would send, and always scoped
-// to today's date only, never a leftover previous day or a future one.
+// to that user's today only, never a leftover previous day or a future one.
 func RunDayTrackAutoSendScheduler(h *DayTrackHandler) {
 	go func() {
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()
-		lastSentDate := ""
+		lastSent := map[string]string{} // user -> local date already sent, so one minute can't send twice
 		for range ticker.C {
 			logging.Tick("daytrack_auto_send_check", func(ctx context.Context) {
-				loc, err := time.LoadLocation("Asia/Kolkata")
+				listCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+				configs, err := h.repo.GetAllAutoSendConfigs(listCtx)
+				cancel()
 				if err != nil {
-					loc = time.UTC
-				}
-				now := time.Now().In(loc)
-				if now.Hour() != autoSendHour || now.Minute() != autoSendMinute {
+					slog.ErrorContext(ctx, "Day Track auto-send could not load who to send for, nobody gets a report this minute", "error", err)
 					return
 				}
-				today := now.Format("2006-01-02")
-				if today == lastSentDate {
-					return // already ran for this date this minute-window
+				now := time.Now()
+				var due []autoSendJob
+				for _, cfg := range configs {
+					if date, ok := autoSendDue(now, cfg.Timezone); ok && lastSent[cfg.UserID] != date {
+						lastSent[cfg.UserID] = date
+						due = append(due, autoSendJob{cfg, date})
+					}
 				}
-				lastSentDate = today
-				logging.Job("daytrack_auto_send", func(ctx context.Context) { runDayTrackAutoSend(ctx, h, today) })
+				if len(due) > 0 {
+					logging.Job("daytrack_auto_send", func(ctx context.Context) { runDayTrackAutoSend(ctx, h, due) })
+				}
 			})
 		}
 	}()
 }
 
-func runDayTrackAutoSend(parent context.Context, h *DayTrackHandler, date string) {
-	listCtx, listCancel := context.WithTimeout(parent, 30*time.Second)
-	configs, err := h.repo.GetAllAutoSendConfigs(listCtx)
-	listCancel()
-	if err != nil {
-		log.Printf("[DayTrack AutoSend] failed to load configs: %v", err)
-		return
-	}
-
-	for _, cfg := range configs {
+func runDayTrackAutoSend(parent context.Context, h *DayTrackHandler, jobs []autoSendJob) {
+	for _, job := range jobs {
+		cfg, date := job.cfg, job.date
 		ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 		displayName := ""
 		if dbUser, err := h.userRepo.GetByID(ctx, cfg.UserID); err == nil {
@@ -1165,18 +1183,19 @@ func runDayTrackAutoSend(parent context.Context, h *DayTrackHandler, date string
 		// includes today's latest ticket activity, not just whatever was already logged.
 		if h.ytHandler != nil {
 			if added, _, tested, dev, inProgress, err := h.ytHandler.scanYouTrackTicketsForUser(ctx, cfg.UserID, date); err != nil {
-				log.Printf("[DayTrack AutoSend] YouTrack sync failed for user %s: %v", cfg.UserID, err)
+				slog.WarnContext(ctx, "Day Track auto-send could not refresh from YouTrack, the report may miss new ticket activity", "person", displayName, "error", err)
 			} else if added+tested+dev+inProgress > 0 {
-				log.Printf("[DayTrack AutoSend] YouTrack sync for user %s: +%d created, +%d tested, +%d dev, +%d in progress", cfg.UserID, added, tested, dev, inProgress)
+				slog.InfoContext(ctx, "Day Track auto-send pulled in new ticket activity", "person", displayName,
+					"created", added, "tested", tested, "dev", dev, "in_progress", inProgress)
 			}
 		}
 
 		if _, err := h.postDayTrackUpdate(ctx, cfg.UserID, date, cfg.DestChannelID, displayName); err != nil {
 			if !errors.Is(err, errDayTrackNoEntries) {
-				log.Printf("[DayTrack AutoSend] failed for user %s: %v", cfg.UserID, err)
+				slog.ErrorContext(ctx, "Day Track auto-send failed, the report did not reach Slack", "person", displayName, "date", date, "error", err)
 			}
 		} else {
-			log.Printf("[DayTrack AutoSend] posted %s update for user %s", date, cfg.UserID)
+			slog.InfoContext(ctx, "Day Track auto-sent to Slack", "person", displayName, "date", date, "timezone", cfg.Timezone)
 		}
 		cancel()
 	}

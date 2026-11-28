@@ -117,45 +117,59 @@ func wordsOf(s string) []string {
 	})
 }
 
-// fuzzyContains returns true if every word in kwWords has a fuzzy-matching
-// counterpart in msgWords (Levenshtein distance ≤ maxDist of that keyword word).
-func fuzzyContains(msgWords, kwWords []string) bool {
-	for _, kw := range kwWords {
-		found := false
-		thresh := maxDist(kw)
-		for _, mw := range msgWords {
-			if levDist(mw, kw) <= thresh {
-				found = true
+// fuzzyWord reports whether a message word is a typo of a keyword word. The lengths may differ
+// by one at most, so a longer word that only contains the keyword ("unavailable" against
+// "available") is a different word, not a typo.
+func fuzzyWord(mw, kw string) bool {
+	d := len([]rune(mw)) - len([]rune(kw))
+	if d < -1 || d > 1 {
+		return false
+	}
+	return levDist(mw, kw) <= maxDist(kw)
+}
+
+// keywordPos returns the word index where kwWords first appears in msgWords as consecutive
+// whole words (each exact or a typo), or -1. A match right after "not" or "no" doesn't count:
+// "not available" says the opposite of "available".
+func keywordPos(msgWords, kwWords []string) int {
+	for i := 0; i+len(kwWords) <= len(msgWords); i++ {
+		match := true
+		for j, kw := range kwWords {
+			if mw := msgWords[i+j]; mw != kw && !fuzzyWord(mw, kw) {
+				match = false
 				break
 			}
 		}
-		if !found {
-			return false
+		if match && !(i > 0 && (msgWords[i-1] == "not" || msgWords[i-1] == "no")) {
+			return i
 		}
 	}
-	return true
+	return -1
 }
 
-// matchKeywords checks whether cleanMsg matches any keyword in the rule.
-// Returns true on first match. Uses exact substring first, then word-level fuzzy.
-func matchKeywords(cleanMsg string, keywords []string) bool {
+// pickSlackRule finds the rule a message triggers. Keywords match whole words only, so "back"
+// is not "backend". When several rules match, the keyword that comes first in the message wins,
+// then the longer one: "back from lunch" ends a break, "be right back" starts one.
+func pickSlackRule(cleanMsg string, rules []database.DayTrackKWRule) (database.DayTrackKWRule, bool) {
 	msgWords := wordsOf(cleanMsg)
-	for _, kw := range keywords {
-		kwClean := strings.ToLower(strings.TrimSpace(kw))
-		if kwClean == "" {
-			continue
-		}
-		// Fast path: exact substring
-		if strings.Contains(cleanMsg, kwClean) {
-			return true
-		}
-		// Fuzzy path: every keyword word must fuzzy-match a message word
-		kwWords := wordsOf(kwClean)
-		if len(kwWords) > 0 && fuzzyContains(msgWords, kwWords) {
-			return true
+	var best database.DayTrackKWRule
+	bestPos, bestLen, found := 0, 0, false
+	for _, rule := range rules {
+		for _, kw := range rule.Keywords {
+			kwWords := wordsOf(kw)
+			if len(kwWords) == 0 {
+				continue
+			}
+			pos := keywordPos(msgWords, kwWords)
+			if pos < 0 {
+				continue
+			}
+			if !found || pos < bestPos || (pos == bestPos && len(kwWords) > bestLen) {
+				best, bestPos, bestLen, found = rule, pos, len(kwWords), true
+			}
 		}
 	}
-	return false
+	return best, found
 }
 
 // ── Slack TS helpers ──────────────────────────────────────────────────────────
@@ -242,10 +256,7 @@ func ProcessSlackDaytrackMessage(
 	timeStr := formatTimeAMPM(msgTime)
 	dateStr := msgTime.Format("2006-01-02")
 
-	for _, rule := range rules {
-		if !matchKeywords(cleanMsg, rule.Keywords) {
-			continue
-		}
+	if rule, ok := pickSlackRule(cleanMsg, rules); ok {
 		switch rule.RuleType {
 		case "sign_in":
 			_, err := repo.CreateEntrySourced(ctx, userID, dateStr,
@@ -296,9 +307,6 @@ func ProcessSlackDaytrackMessage(
 				timeStr, timeStr, nil, "", "done", nil,
 				"slack", ts)
 		}
-
-		// First matching rule wins
-		break
 	}
 }
 

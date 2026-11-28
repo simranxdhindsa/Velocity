@@ -174,13 +174,18 @@ func (r *DayTrackRepository) TodayYouTrackLinkedIssues(ctx context.Context, date
 	return out, rows.Err()
 }
 
-// PruneEntriesForDeletedIssue deletes every DayTrack entry (any user, any date) that was
-// auto-logged from a YouTrack ticket confirmed deleted, plus the ticket's own state-log
-// history. Only call this once existence has been positively confirmed (404), never on an
-// ambiguous/failed lookup — the caller is responsible for that distinction.
-func (r *DayTrackRepository) PruneEntriesForDeletedIssue(ctx context.Context, issueID string) error {
+// PruneEntriesForDeletedIssue deletes the DayTrack entries on date that were auto-logged from
+// a YouTrack ticket confirmed deleted, plus the ticket's own state-log history. Other dates,
+// and any user whose report for date is already in Slack, keep their entries: a sent record
+// must not change under it. Only call this once deletion is confirmed, never on an
+// ambiguous or failed lookup. The caller is responsible for that distinction.
+func (r *DayTrackRepository) PruneEntriesForDeletedIssue(ctx context.Context, issueID, date string) error {
 	pool := GetPool()
-	if _, err := pool.Exec(ctx, `DELETE FROM daytrack_entries WHERE youtrack_issue_id = $1`, issueID); err != nil {
+	if _, err := pool.Exec(ctx,
+		`DELETE FROM daytrack_entries e
+		 WHERE e.youtrack_issue_id = $1 AND e.entry_date = $2::date
+		   AND NOT EXISTS (SELECT 1 FROM daytrack_daily_posts p WHERE p.user_id = e.user_id AND p.entry_date = e.entry_date)`,
+		issueID, date); err != nil {
 		return err
 	}
 	_, err := pool.Exec(ctx, `DELETE FROM issue_state_log WHERE issue_id = $1`, issueID)
@@ -327,27 +332,33 @@ func (r *DayTrackRepository) UpsertInProgressPlanned(ctx context.Context, userID
 // are no longer in an in-progress state — e.g. the user moved the ticket to Dev directly
 // in YouTrack, bypassing the drag-to-Today's-Log flow that would normally clean this up.
 // stillOpenIssueIDs is the current, live "still in progress" list from this scan; anything
-// tracked as in_progress whose issue ID isn't in that list gets removed.
+// the scan itself tracks as in_progress whose issue ID isn't in that list gets removed. Only
+// the scan's own rows (external_ref yt-inprogress-*) count: a ticket entry the user carried to
+// Planned keeps its own ref, and it must stay until the user finishes or deletes it.
 func (r *DayTrackRepository) PruneStaleInProgressPlanned(ctx context.Context, userID string, stillOpenIssueIDs []string) error {
 	pool := GetPool()
 	_, err := pool.Exec(ctx,
 		`DELETE FROM daytrack_planned
 		 WHERE user_id=$1 AND entry_source='youtrack' AND status='in_progress'
+		   AND external_ref LIKE 'yt-inprogress-%'
 		   AND (youtrack_issue_id IS NULL OR NOT (youtrack_issue_id = ANY($2)))`,
 		userID, stillOpenIssueIDs)
 	return err
 }
 
-func (r *DayTrackRepository) UpdatePlanned(ctx context.Context, id, userID, name, category, scheduledTime, startTime, endTime, whenType, notes, status string) (*DayTrackPlanned, error) {
+// UpdatePlanned saves a Planned & Carry Over item. entryDate moves it to another day (carrying
+// it to tomorrow); "" keeps the date it has.
+func (r *DayTrackRepository) UpdatePlanned(ctx context.Context, id, userID, name, category, scheduledTime, startTime, endTime, whenType, notes, status, entryDate string) (*DayTrackPlanned, error) {
 	pool := GetPool()
 	var p DayTrackPlanned
 	err := pool.QueryRow(ctx,
-		`UPDATE daytrack_planned SET name=$3, category=$4, scheduled_time=$5, start_time=$6, end_time=$7, when_type=$8, notes=$9, status=$10, updated_at=NOW()
+		`UPDATE daytrack_planned SET name=$3, category=$4, scheduled_time=$5, start_time=$6, end_time=$7, when_type=$8, notes=$9, status=$10,
+		        entry_date=COALESCE(NULLIF($11, '')::date, entry_date), updated_at=NOW()
 		 WHERE id=$1 AND user_id=$2
 		 RETURNING id, user_id, entry_date::text, name, category, COALESCE(scheduled_time,''),
 		           COALESCE(start_time,''), COALESCE(end_time,''), when_type, COALESCE(notes,''), status,
 		           COALESCE(entry_source,'manual'), COALESCE(external_ref,''), youtrack_issue_id, created_at, updated_at`,
-		id, userID, name, category, nullStr(scheduledTime), nullStr(startTime), nullStr(endTime), whenType, notes, status,
+		id, userID, name, category, nullStr(scheduledTime), nullStr(startTime), nullStr(endTime), whenType, notes, status, entryDate,
 	).Scan(&p.ID, &p.UserID, &p.EntryDate, &p.Name, &p.Category,
 		&p.ScheduledTime, &p.StartTime, &p.EndTime, &p.WhenType, &p.Notes, &p.Status,
 		&p.EntrySource, &p.ExternalRef, &p.YoutrackIssueID, &p.CreatedAt, &p.UpdatedAt)
@@ -564,6 +575,7 @@ func (r *DayTrackRepository) GetAllEnabledSlackConfigs(ctx context.Context) ([]S
 type AutoSendConfig struct {
 	UserID        string
 	DestChannelID string
+	Timezone      string // the user's Day Track timezone, so the send fires at their own 11:50 PM
 }
 
 // GetAllAutoSendConfigs returns every user with auto-send turned on, a destination channel
@@ -571,7 +583,7 @@ type AutoSendConfig struct {
 func (r *DayTrackRepository) GetAllAutoSendConfigs(ctx context.Context) ([]AutoSendConfig, error) {
 	pool := GetPool()
 	rows, err := pool.Query(ctx,
-		`SELECT dsc.user_id, dsc.dest_channel_id
+		`SELECT dsc.user_id, dsc.dest_channel_id, COALESCE(dsc.timezone,'Asia/Kolkata')
 		 FROM daytrack_slack_config dsc
 		 JOIN slack_integrations si ON si.user_id = dsc.user_id
 		 WHERE dsc.auto_send_enabled = true
@@ -584,7 +596,7 @@ func (r *DayTrackRepository) GetAllAutoSendConfigs(ctx context.Context) ([]AutoS
 	var out []AutoSendConfig
 	for rows.Next() {
 		var c AutoSendConfig
-		if err := rows.Scan(&c.UserID, &c.DestChannelID); err != nil {
+		if err := rows.Scan(&c.UserID, &c.DestChannelID, &c.Timezone); err != nil {
 			continue
 		}
 		out = append(out, c)

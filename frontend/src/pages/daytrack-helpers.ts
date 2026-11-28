@@ -34,13 +34,39 @@ export function categoryEmoji(cat: string, customIcons: Record<string, string>):
   return DEFAULT_CATEGORY_EMOJI[key] || customIcons[key] || '▪️'
 }
 
-export function toDateStr(d: Date): string {
-  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+// The user's Day Track timezone (set in Slack settings), the same one the server uses for
+// "today" and "now". The page sets it once the settings load; Asia/Kolkata until then.
+let dayTrackTZ = 'Asia/Kolkata'
+
+/** Sets the timezone every helper below uses. An unknown name is ignored. */
+export function setDayTrackTimezone(tz: string | undefined): void {
+  if (!tz) return
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz })
+    dayTrackTZ = tz
+  } catch { /* not a real timezone, keep the current one */ }
 }
 
-export function fmtDate(d: Date): string {
-  const istString = d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })
-  return istString
+export function toDateStr(d: Date): string {
+  return d.toLocaleDateString('en-CA', { timeZone: dayTrackTZ })
+}
+
+/** "2026-11-30" as "Monday, 30 Nov 2026". A calendar date has no timezone, so it is read and
+ *  shown in UTC: turning it into a moment first could land on the day before. */
+export function fmtDate(day: string): string {
+  return new Date(day + 'T00:00:00Z').toLocaleString('en-IN', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+/** The calendar day after "2026-11-30", as "2026-12-01". */
+export function nextDay(day: string): string {
+  const d = new Date(day + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** The clock time of d in the Day Track timezone, as "2:30 PM". */
+export function clockHHMM(d: Date): string {
+  return to12h(d.toLocaleString('en-IN', { timeZone: dayTrackTZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
 }
 
 export function to12h(hhmm: string): string {
@@ -65,9 +91,7 @@ export function to24h(time12: string): string {
 }
 
 export function nowHHMM(): string {
-  const n = new Date()
-  const istTime = n.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false })
-  return to12h(istTime)
+  return clockHHMM(new Date())
 }
 
 export function timeToMins(t: string): number {

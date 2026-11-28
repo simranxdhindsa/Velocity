@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -90,7 +90,7 @@ func mcpSendDaytrack(ctx context.Context, h *MCPHandler, userID string, id inter
 		_, _, _, _, _, syncErr := dt.ytHandler.scanYouTrackTicketsForUser(syncCtx, userID, date)
 		cancel()
 		if syncErr != nil && !errors.Is(syncErr, errYTScanNotConfigured) {
-			log.Printf("[MCP DayTrack] YouTrack sync failed for user %s: %v", userID, syncErr)
+			slog.WarnContext(ctx, "Day Track report could not refresh from YouTrack, it may miss new ticket activity", "person", user.Name, "error", syncErr)
 			warnings = append(warnings, "Could not refresh from YouTrack, so the newest ticket activity may be missing.")
 		}
 	}

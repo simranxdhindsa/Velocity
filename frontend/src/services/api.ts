@@ -3440,6 +3440,11 @@ export const dayTrackApi = {
     dtFetch<DayTrackPlanned>(`${API_URL}/daytrack/planned/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deletePlanned: (id: string) =>
     dtFetch<void>(`${API_URL}/daytrack/planned/${id}`, { method: 'DELETE' }),
+  // One-step moves between the two lists: the server does both halves or neither.
+  completePlanned: (id: string, data: { entry_date: string; start_time: string; end_time: string; duration_mins: number | null }) =>
+    dtFetch<DayTrackEntry>(`${API_URL}/daytrack/planned/${id}/complete`, { method: 'POST', body: JSON.stringify(data) }),
+  carryEntry: (id: string, data: { entry_date: string; when_type?: string; status?: string }) =>
+    dtFetch<DayTrackPlanned>(`${API_URL}/daytrack/entries/${id}/carry`, { method: 'POST', body: JSON.stringify(data) }),
 
   getSuggestions: () =>
     dtFetch<string[]>(`${API_URL}/daytrack/suggestions`),

@@ -22,6 +22,18 @@ Connected agents can add, update, delete and send Day Track through the MCP tool
   - Dedup key includes the issue, target env, and the minute (`yt-dev-{issueID}-{env}-{YYYYMMDDHHMM}`) — a ticket that bounces backward and is fixed again later (even later the same day) gets its own fresh entry; only true webhook redeliveries within the same minute collapse.
   - Requires the mover to have a Velocity login (`users.name` match) — a subsystem-owning developer with no Velocity account won't get an entry either; check server logs (`DayTrack dev log SKIPPED`) to tell the two skip reasons apart.
 
+**Moving items between the two lists** (`daytrack_moves.go`): the page never moves an item with a separate create and delete, because one half can fail and lose the item or leave it in both lists.
+- `POST /api/daytrack/planned/{id}/complete` (body `entry_date`, `start_time`, `end_time`, `duration_mins`) moves a Planned & Carry Over item into Today's Log as done. Used by drag to Today's Log and roll back.
+- `POST /api/daytrack/entries/{id}/carry` (body `entry_date`, `when_type`, `status`) moves an entry and its subtasks into Planned & Carry Over. Used by drag to Planned, the carry button and Carry All Unfinished.
+- Both run one transaction (`CompletePlanned`, `CarryEntry` in `daytrack_repo_moves.go`, shared with the MCP tools). A ticket ref the target list already holds is dropped instead of failing the move, which is what happens when a ticket comes back from QA and is finished a second time. Plain `POST /entries` and `POST /planned` drop a taken ref the same way.
+
+**Removing entries of deleted tickets** (`daytrack_prune.go`): on page load and on any YouTrack webhook, today's ticket entries are checked against YouTrack.
+- A ticket only counts as deleted when YouTrack answers "not found" **and** its project is one the token can list. A plain 404 also comes back for a project the token can't read and for every call when the YouTrack address is wrong, so it is never enough on its own.
+- Only entries for today go, and never once that day's report is in Slack. Other days and other people's sent reports keep theirs (`PruneEntriesForDeletedIssue`).
+- A ticket seen to exist is remembered for 10 minutes, so page loads and preview refreshes don't ask YouTrack again on every edit. The webhook check always asks fresh, since a webhook is when a ticket may have just been deleted.
+
+**Timezone**: everything uses the user's Day Track timezone (Slack settings, default `Asia/Kolkata`), never the server clock, which runs on UTC. That covers the YouTrack sync's entry times and day window, the Slack scan, auto-send at 11:50 PM local, the endpoints' default date, and on the page today's date, the Now buttons and the timer (`setDayTrackTimezone` in `daytrack-helpers.ts`).
+
 ## Integrations (`IntegrationsPage.tsx`)
 
 - **YouTrack setup**: base URL, project ID, board ID (fetched as dropdown via `api.getYouTrackBoards()`), permanent token (optional on update — backend reuses saved token if field is empty)

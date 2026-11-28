@@ -530,6 +530,8 @@ func main() {
 	dayTrackRoutes.HandleFunc("/planned", dayTrackHandler.CreatePlanned).Methods("POST")
 	dayTrackRoutes.HandleFunc("/planned/{id}", dayTrackHandler.UpdatePlanned).Methods("PUT")
 	dayTrackRoutes.HandleFunc("/planned/{id}", dayTrackHandler.DeletePlanned).Methods("DELETE")
+	dayTrackRoutes.HandleFunc("/planned/{id}/complete", dayTrackHandler.CompletePlannedItem).Methods("POST")
+	dayTrackRoutes.HandleFunc("/entries/{id}/carry", dayTrackHandler.CarryTodayEntry).Methods("POST")
 	dayTrackRoutes.HandleFunc("/suggestions", dayTrackHandler.GetSuggestions).Methods("GET")
 	dayTrackRoutes.HandleFunc("/categories", dayTrackHandler.GetCategories).Methods("GET")
 	dayTrackRoutes.HandleFunc("/categories", dayTrackHandler.AddCategory).Methods("POST")
