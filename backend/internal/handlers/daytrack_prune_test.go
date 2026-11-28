@@ -27,7 +27,7 @@ func fakeYouTrack(t *testing.T, projectsOK bool) *youtrack.Client {
 
 func TestYTDeletionChecker(t *testing.T) {
 	ctx := context.Background()
-	c := newYTDeletionChecker(fakeYouTrack(t, true))
+	c := newYTDeletionChecker(fakeYouTrack(t, true), false)
 	if !c.gone(ctx, "ARD-12") {
 		t.Error("ARD-12 is not found in a project the token can see, so it is deleted")
 	}
@@ -35,7 +35,7 @@ func TestYTDeletionChecker(t *testing.T) {
 		t.Error("SEC-3 is in a project the token can't see, so not found proves nothing")
 	}
 	// Wrong YouTrack address: everything answers not found, including the project list.
-	if newYTDeletionChecker(fakeYouTrack(t, false)).gone(ctx, "ARD-12") {
+	if newYTDeletionChecker(fakeYouTrack(t, false), false).gone(ctx, "ARD-12") {
 		t.Error("when the project list can't be read, nothing counts as deleted")
 	}
 }
@@ -54,5 +54,29 @@ func TestAutoSendDue(t *testing.T) {
 	}
 	if _, ok := autoSendDue(at, "Not/AZone"); !ok {
 		t.Error("an unknown timezone falls back to India time")
+	}
+}
+
+func TestYTDeletionCheckerCachesExisting(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Write([]byte(`{"id":"2-1","idReadable":"ARD-7"}`))
+	}))
+	t.Cleanup(srv.Close)
+	client := youtrack.NewClient(srv.URL, "token", "")
+	ytSeenRecently.Delete("ARD-7")
+	ctx := context.Background()
+	for i := 0; i < 5; i++ { // five page loads and preview refreshes
+		if newYTDeletionChecker(client, true).gone(ctx, "ARD-7") {
+			t.Fatal("an existing ticket is not deleted")
+		}
+	}
+	if calls != 1 {
+		t.Errorf("page loads asked YouTrack %d times for one ticket, want 1", calls)
+	}
+	newYTDeletionChecker(client, false).gone(ctx, "ARD-7") // the webhook check always asks
+	if calls != 2 {
+		t.Errorf("the webhook check must ask YouTrack fresh, calls = %d", calls)
 	}
 }

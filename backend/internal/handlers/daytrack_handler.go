@@ -278,7 +278,7 @@ func (h *DayTrackHandler) pruneDeletedYouTrackEntries(ctx context.Context, userI
 
 	checked := make(map[string]bool) // issueID -> exists
 	deleted := make(map[string]bool)
-	gone := newYTDeletionChecker(client)
+	gone := newYTDeletionChecker(client, true)
 	for _, e := range entries {
 		if e.EntrySource != "youtrack" || e.YoutrackIssueID == nil || *e.YoutrackIssueID == "" {
 			continue

@@ -3759,7 +3759,7 @@ func (h *YouTrackHandler) checkTodayDeletedTickets(ctx context.Context, trigger 
 
 	postedByUser := make(map[string]bool)
 	checked := make(map[string]bool)
-	gone := newYTDeletionChecker(client)
+	gone := newYTDeletionChecker(client, false) // fresh: a webhook may mean it was just deleted
 	deletedCount := 0
 	for _, link := range links {
 		if checked[link.IssueID] {
