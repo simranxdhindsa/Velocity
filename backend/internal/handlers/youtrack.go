@@ -4374,7 +4374,9 @@ var (
 // reflects the same fresh YouTrack state a manual click would have pulled in first.
 func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID, scanDate string) (added, skipped, testedAdded, devAdded, inProgressAdded int, err error) {
 	// Validate format
-	scanDay, parseErr := time.ParseInLocation("2006-01-02", scanDate, time.Local)
+	// Times and day bounds are in the user's Day Track timezone: the server runs on UTC.
+	loc, _ := mcpDayTrackTimezone(ctx, userID)
+	scanDay, parseErr := time.ParseInLocation("2006-01-02", scanDate, loc)
 	if parseErr != nil {
 		return 0, 0, 0, 0, 0, errYTScanInvalidDate
 	}
@@ -4420,7 +4422,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 			continue
 		}
 
-		createdAt := time.UnixMilli(issue.Created)
+		createdAt := time.UnixMilli(issue.Created).In(loc)
 		timeStr := createdAt.Format("3:04 PM")
 		dateStr := createdAt.Format("2006-01-02")
 		entryName := issueID + ": " + issue.Summary
@@ -4550,15 +4552,15 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 			if _, _, ok := testedEnvFromState("", stateName); !ok {
 				continue
 			}
-			updatedAt := time.UnixMilli(issue.Updated)
+			updatedAt := time.UnixMilli(issue.Updated).In(loc)
 			createTestedEntry(issueID, issue.Summary, "", stateName, updatedAt.Format("3:04 PM"), updatedAt.Format("2006-01-02"))
 		}
 	}
 
 	// SECONDARY: date-scoped activities stream for tickets moved by this user but
 	// since touched by someone else (so they'd fall outside the YQL "updated by" filter).
-	todayStart := scanDay.Truncate(24 * time.Hour)
-	todayEnd := todayStart.Add(24 * time.Hour)
+	todayStart := scanDay // midnight in loc; Truncate would snap to UTC midnight
+	todayEnd := todayStart.AddDate(0, 0, 1)
 	activities, actErr := ytClient.GetProjectActivities(ctx, 500, scanDate)
 	if actErr != nil {
 		log.Printf("[ScanYTTickets] GetProjectActivities error: %v", actErr)
@@ -4575,7 +4577,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 			if !idMatch && !loginMatch {
 				continue
 			}
-			actTime := time.UnixMilli(act.Timestamp)
+			actTime := time.UnixMilli(act.Timestamp).In(loc)
 			if actTime.Before(todayStart) || !actTime.Before(todayEnd) {
 				continue
 			}
@@ -4629,7 +4631,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 		if ipErr != nil {
 			log.Printf("[ScanYTTickets] GetIssuesByAssigneeAndState error: %v", ipErr)
 		} else {
-			nowStr := time.Now().Format("3:04 PM")
+			nowStr := time.Now().In(loc).Format("3:04 PM")
 			openIssueIDs := make([]string, 0, len(inProgressIssues))
 			for _, issue := range inProgressIssues {
 				issueID := issue.IDReadable
