@@ -201,8 +201,14 @@ func mcpDTUpdateEntry(ctx context.Context, id interface{}, userID string, p mcpD
 		if err != nil {
 			return toolError(id, "failed to read subtasks: "+err.Error())
 		}
+		// A planned item only shows on its own date, so one moved off a past day goes on today,
+		// or it would sit on that old day where nobody looks. In progress shows on every later day.
+		carryDate := e.EntryDate
+		if status == "planned" && carryDate < clock.Today {
+			carryDate = clock.Today
+		}
 		moved, err := mcpDayTrackRepo.CarryEntry(ctx, e, subs, database.DayTrackPlanned{
-			EntryDate: e.EntryDate, Name: name, Category: category, ScheduledTime: start, StartTime: start,
+			EntryDate: carryDate, Name: name, Category: category, ScheduledTime: start, StartTime: start,
 			WhenType: when, Notes: notes, Status: status,
 		})
 		if err != nil {
