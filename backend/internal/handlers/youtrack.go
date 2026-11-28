@@ -4126,7 +4126,8 @@ func (h *YouTrackHandler) logYouTrackTestedToDayTrack(ctx context.Context, issue
 			entryName = full
 		}
 	}
-	extRef := "yt-tested-" + issueID + "-" + extSuffix
+	// The day is part of the key: a re-test after a bounce, on a later day, is new work.
+	extRef := "yt-tested-" + issueID + "-" + extSuffix + "-" + now.Format("20060102")
 	entry, err := h.dayTrackRepo.CreateEntrySourced(ctx, userID, now.Format("2006-01-02"),
 		entryName, "Testing",
 		now.Format("3:04 PM"), now.Format("3:04 PM"), nil, "", "done", nil,
@@ -4284,8 +4285,9 @@ func (h *YouTrackHandler) logYouTrackRejectedToDayTrack(ctx context.Context, iss
 			entryName = full
 		}
 	}
-	// Dedup key includes fromState so re-fires of the same transition don't double-log.
-	extRef := "yt-rejected-" + issueID + "-" + strings.ToLower(strings.ReplaceAll(fromState, " ", "-"))
+	// Dedup key includes fromState and the day, so re-fires of the same transition don't double-log
+	// but a second rejection on a later day does.
+	extRef := "yt-rejected-" + issueID + "-" + strings.ToLower(strings.ReplaceAll(fromState, " ", "-")) + "-" + now.Format("20060102")
 	entry, err := h.dayTrackRepo.CreateEntrySourced(ctx, userID, now.Format("2006-01-02"),
 		entryName, "Testing",
 		now.Format("3:04 PM"), now.Format("3:04 PM"), nil, "", "done", nil,
@@ -4470,7 +4472,7 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 		if !ok {
 			return
 		}
-		extRef := "yt-tested-" + issueID + "-" + extSuffix
+		extRef := "yt-tested-" + issueID + "-" + extSuffix + "-" + strings.ReplaceAll(dateStr, "-", "") // same key as the webhook
 		if _, dup := seenExtRefs[extRef]; dup {
 			return
 		}
