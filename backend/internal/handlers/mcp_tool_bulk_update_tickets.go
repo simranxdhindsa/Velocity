@@ -15,35 +15,32 @@ const mcpBulkUpdateCap = 100
 
 var bulkUpdateTicketsToolSchema = map[string]interface{}{
 	"name": "bulk_update_tickets",
-	"description": "Moves many YouTrack tickets at once: change their State (column) and/or move them to another sprint, " +
-		"e.g. 'move all tickets in Dev to next sprint', 'move blocked tickets to next sprint', 'move everything in Ready for Stage to Stage'. " +
-		"Works on the board selected in the user's Velocity YouTrack integration. Scope: sprint_name, and if the user did not name a sprint ALWAYS leave it out, which scopes to the CURRENT sprint of that board (never project-wide). " +
-		"Select tickets with from_state (a column/state name), from_role (a workflow role from the Velocity workflow config, e.g. 'blocked' for blocked tickets; use this instead of guessing state names), and/or ticket_ids. " +
-		"Narrow with exclude_ids, assignee_login, subsystem. Actions: to_state and/or to_sprint ('next' = the sprint after the current one, or a sprint name). " +
-		"SAFETY: dry_run defaults to true and changes nothing; it returns the exact tickets that would change (id, summary, current state and sprint, target). " +
-		"ALWAYS show that preview to the user and ask them to confirm. Only after the user explicitly confirms, call again with the same arguments plus dry_run=false and ticket_ids set to the previewed IDs, so nothing outside the preview is touched. " +
-		"Feature epics (Type Epic) are never selected or changed; moving tickets into a sprint also adds the open epics there, without removing them from the old sprint. " +
-		"If there is no next sprint, the tool says so: ask the user if they want one created with create_sprint. Max 100 tickets per call. The real run reports success or failure per ticket and keeps going past failures.",
+	"description": "Moves many YouTrack tickets at once: a new State (column) and/or another sprint, e.g. 'move blocked tickets to next sprint'. " +
+		"Leave out sprint_name unless the user named one: it then uses the CURRENT sprint of the user's board, never the whole project. " +
+		"Pick tickets with from_state, from_role ('blocked' for blocked tickets, instead of guessing state names) and/or ticket_ids. " +
+		"SAFETY: dry_run defaults to true and changes nothing, returning the exact tickets that would change. ALWAYS show that preview and ask the user to confirm. " +
+		"Only after they confirm, call again with the same arguments, dry_run=false and ticket_ids set to the previewed IDs. " +
+		"Feature epics are never changed; moving tickets into a sprint also adds the open epics there. If there is no next sprint, ask whether to create one with create_sprint. Max 100 tickets per call.",
 	"inputSchema": map[string]interface{}{
 		"type": "object",
 		"properties": map[string]interface{}{
 			"sprint_name": map[string]string{
 				"type":        "string",
-				"description": "Sprint to select tickets from: an exact sprint name from get_sprints, or 'current'. Omit unless the user named a sprint; the default is the current sprint of the user's selected board.",
+				"description": "Sprint name from get_sprints, or 'current'. Omit unless the user named one.",
 			},
 			"from_state": map[string]string{
 				"type":        "string",
-				"description": "Only tickets currently in this state/column, e.g. the column the user named. Validated against the project's real states.",
+				"description": "Only tickets in this state/column.",
 			},
 			"from_role": map[string]interface{}{
 				"type":        "string",
 				"enum":        mcpWorkflowRoles,
-				"description": "Only tickets whose state has this role in the user's workflow config. Use 'blocked' for 'blocked tickets'.",
+				"description": "Only tickets whose state has this workflow role.",
 			},
 			"ticket_ids": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]string{"type": "string"},
-				"description": "Explicit readable ticket IDs, e.g. ['ARD-123']. Combined with from_state/from_role, a ticket must match both. On the confirmed real run, pass the IDs from the dry-run preview.",
+				"description": "Ticket IDs, e.g. ['ARD-123']. With from_state or from_role a ticket must match both. On the real run, the preview's IDs.",
 			},
 			"exclude_ids": map[string]interface{}{
 				"type":        "array",
@@ -52,7 +49,7 @@ var bulkUpdateTicketsToolSchema = map[string]interface{}{
 			},
 			"assignee_login": map[string]string{
 				"type":        "string",
-				"description": "Only tickets assigned to this YouTrack login (resolve names via get_developer_configs).",
+				"description": "YouTrack login, from get_developer_configs.",
 			},
 			"subsystem": map[string]string{
 				"type":        "string",
@@ -60,11 +57,11 @@ var bulkUpdateTicketsToolSchema = map[string]interface{}{
 			},
 			"to_state": map[string]string{
 				"type":        "string",
-				"description": "New state/column for every selected ticket. Validated against the project's real states.",
+				"description": "New state/column for every selected ticket.",
 			},
 			"to_sprint": map[string]string{
 				"type":        "string",
-				"description": "Move selected tickets to this sprint: 'next' (the sprint after the current one) or an exact sprint name. Tickets are added to it and removed from the source sprint.",
+				"description": "'next' or a sprint name. Tickets leave their current sprint.",
 			},
 			"dry_run": map[string]interface{}{
 				"type":        "boolean",
