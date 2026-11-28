@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 
 	"github.com/dhindsa/project-management/internal/database"
@@ -315,7 +315,7 @@ func mcpDTExtendParent(ctx context.Context, userID string, t mcpDTTask) {
 	}
 	if _, err := mcpDayTrackRepo.UpdateEntry(ctx, current.ID, userID, current.Name, current.Category,
 		current.StartTime, t.Times.End, dur, current.Notes, current.Status); err != nil {
-		log.Printf("[MCP DayTrack] failed to extend parent entry: %v", err)
+		slog.WarnContext(ctx, "Subtask saved but its parent entry kept its old end time", "error", err)
 	}
 }
 
