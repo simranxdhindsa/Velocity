@@ -66,6 +66,7 @@ export function DayTrackPage() {
   // Slack config state
   const [slackCfg, setSlackCfg] = useState<DayTrackSlackConfig | null>(null)
   const [slackCfgLoading, setSlackCfgLoading] = useState(false)
+  const [tzReady, setTzReady] = useState(false) // true once the user's Day Track timezone is known (or failed to load)
   const [slackCfgSaving, setSlackCfgSaving] = useState(false)
   const [slackChannels, setSlackChannels] = useState<{id: string; name: string}[]>([])
   const [channelsLoading, setChannelsLoading] = useState(false)
@@ -279,13 +280,17 @@ export function DayTrackPage() {
     dayTrackApi.getAllowedCategoryEmoji().then(setAllowedEmojis).catch(() => {})
   }, [])
 
-  // Auto-sync YouTrack once per page open, only when viewing today — silent (no toasts),
-  // deliberately runs once on mount only (not on every date change / not on an interval).
+  // Auto-sync YouTrack once per page open, only when viewing today, silent (no toasts). It
+  // waits for the user's timezone: run any earlier and "today" is India's date, which for
+  // someone behind India can be tomorrow and would move their open tickets onto tomorrow.
+  const syncedOnOpen = useRef(false)
   useEffect(() => {
+    if (!tzReady || syncedOnOpen.current) return
+    syncedOnOpen.current = true
     if (date !== toDateStr(new Date())) return
     dayTrackApi.scanYouTrackTickets(date).then(() => loadAll()).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [tzReady])
 
   // Live-refresh: when a YouTrack ticket's state changes, or a ticket referenced by today's
   // entries is confirmed deleted (pushed by the backend's webhook-triggered check), reload
@@ -865,6 +870,7 @@ export function DayTrackPage() {
       setSlackCfg({ channel_id: '', channel_name: '', slack_user_id: '', keyword_rules: DEFAULT_KEYWORD_RULES, enabled: true, dest_channel_id: '', dest_channel_name: '', timezone: 'Asia/Kolkata', auto_send_enabled: false })
     } finally {
       setSlackCfgLoading(false)
+      setTzReady(true)
     }
   }
 
