@@ -13,32 +13,28 @@ import (
 
 var createYoutrackTicketToolSchema = map[string]interface{}{
 	"name": "create_youtrack_ticket",
-	"description": "Creates a new ticket in YouTrack. Call this only after the user has confirmed the ticket details. " +
-		"Who must fill what depends on the caller's ticket role (whoami youtrack.ticket_role): a developer (owns a subsystem) must pass testing_scenarios, " +
-		"QA (or anyone with no subsystem) must pass acceptance_criteria. Ask the user for the missing one before calling; the tool refuses without it. " +
-		"When a developer files a ticket without acceptance criteria, Velocity comments on it asking the QA team to add them. " +
-		"EPICS: every ticket goes under an epic, so none lands in Uncategorized. Call list_youtrack_epics first and pass epic when the ticket belongs to a feature epic (e.g. a bug found while testing it). " +
-		"Otherwise leave epic out and it goes under its type's epic: Bugs, Regressions, Hotfixes, or Enhancements (also used for Features and Tasks with no feature epic). " +
-		"To create an epic itself, use type_name Epic with just a plain feature name as summary (e.g. 'Composer'); it gets Subsystem Epic, is added to the current sprint and any planned ones (not finished yet) so the board shows its swimlane, and needs no testing scenarios or acceptance criteria. " +
-		"Returns the created ticket ID (e.g. ARD-123) and its URL.",
+	"description": "Creates a YouTrack ticket, only after the user confirmed its details. " +
+		"By ticket role (whoami youtrack.ticket_role): a developer must pass testing_scenarios, QA or anyone with no subsystem must pass acceptance_criteria. Ask for the missing one first; the tool refuses without it. " +
+		"EPICS: every ticket goes under an epic, never Uncategorized. Call list_youtrack_epics first and pass epic when it belongs to a feature epic; otherwise leave it out and it goes under its type's epic (Bugs, Regressions, Hotfixes, or Enhancements, which also takes Features and Tasks). " +
+		"To create an epic, use type_name Epic with a plain feature name as summary (e.g. 'Composer'); it needs no testing scenarios or acceptance criteria.",
 	"inputSchema": map[string]interface{}{
 		"type": "object",
 		"properties": map[string]interface{}{
 			"summary": map[string]string{
 				"type":        "string",
-				"description": "Ticket title: '<Action Verb> <What>'. Max 80 chars. Velocity adds the priority and subsystem in front automatically, giving '<Priority> <Subsystem>: <Title>' (e.g. 'A3 FE MC: Fix login button'), so don't add them yourself.",
+				"description": "'<Action Verb> <What>', max 80 chars. Velocity adds priority and subsystem in front, so don't.",
 			},
 			"description": map[string]string{
 				"type":        "string",
-				"description": "Full ticket description (markdown supported). A 'Created by Velocity 🤖' footer is added automatically; don't write it yourself.",
+				"description": "Markdown. A Velocity footer is added, don't write one.",
 			},
 			"testing_scenarios": map[string]string{
 				"type":        "string",
-				"description": "How to test this and what else the change could affect (markdown list). Required when the caller is a developer. Added as a 'Testing Scenarios' section; don't put it in description too.",
+				"description": "How to test it and what else it could affect (markdown list). Required for developers. Its own section, not in description.",
 			},
 			"acceptance_criteria": map[string]string{
 				"type":        "string",
-				"description": "What must be true for the ticket to count as done (markdown list). Required when the caller is QA. Added as an 'Acceptance Criteria' section; don't put it in description too.",
+				"description": "What must be true for it to be done (markdown list). Required for QA. Its own section, not in description.",
 			},
 			"type_name": map[string]string{
 				"type":        "string",
@@ -46,7 +42,7 @@ var createYoutrackTicketToolSchema = map[string]interface{}{
 			},
 			"epic": map[string]string{
 				"type":        "string",
-				"description": "Readable ID of the open epic this ticket belongs to, e.g. ARD-3233 (from list_youtrack_epics). The ticket is linked to it as a subtask. Leave it out to use the type's epic (Bugs, Regressions, Hotfixes or Enhancements).",
+				"description": "Open feature epic ID from list_youtrack_epics, e.g. ARD-3233. Omit to use the type's epic.",
 			},
 			"priority": map[string]string{
 				"type":        "string",
@@ -54,11 +50,11 @@ var createYoutrackTicketToolSchema = map[string]interface{}{
 			},
 			"subsystem": map[string]string{
 				"type":        "string",
-				"description": "Subsystem name exactly as configured in Velocity (e.g. 'FE UI', 'BE MC', 'Mobile').",
+				"description": "Exactly as configured in Velocity, e.g. 'FE UI'.",
 			},
 			"assignee_login": map[string]string{
 				"type":        "string",
-				"description": "YouTrack login of the assignee. Omit or pass empty string to leave unassigned.",
+				"description": "YouTrack login. Omit to leave unassigned.",
 			},
 			"sprint_id": map[string]string{
 				"type":        "string",
