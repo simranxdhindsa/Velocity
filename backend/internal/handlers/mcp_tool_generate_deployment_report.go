@@ -12,55 +12,51 @@ import (
 
 var generateDeploymentReportToolSchema = map[string]interface{}{
 	"name": "generate_deployment_report",
-	"description": "Prepares the Velocity deployment report (the PM Reports > Deployment Report tab): takes every ticket in the chosen board column(s), " +
-		"rewrites each into a one-line user-facing fix statement with AI, and returns Slack-ready text: first a \"Features in this release\" block per feature epic, " +
-		"then the remaining tickets grouped into Features / Enhancements / Bug Fixes / Hotfixes / Other, one line per ticket as \"ID Subsystem: fix\". Epic tickets themselves are never listed. Also returns the structured ticket list and everything that was excluded and why. " +
-		"READ-ONLY: it never posts to Slack or changes tickets. To post the result, show it to the user first and then use queue_slack_message or send_slack_message_now if they ask. " +
-		"COLUMNS ARE REQUIRED: if the user did not say which column(s) to prepare the report for (e.g. \"Stage\", \"Ready for Stage\"), do NOT guess. " +
-		"Call this tool with list_columns=true, show the user the real column list, and ask which ones to include. " +
-		"Scope defaults to the current sprint of the user's board (same as the UI); pass sprint_name to pick another sprint, or \"all\" for every ticket in those columns across the project. " +
-		"Exclusions: \"exclude website tickets\" means exclude_subsystems=[\"Website\"] (tickets use the Subsystem field for the product area). " +
-		"Use exclude_ids for specific tickets, exclude_keywords for summary text, exclude_types for Type values, exclude_tags for YouTrack tags.",
+	"description": "Prepares the deployment report (PM Reports > Deployment Report): each ticket in the chosen board columns becomes a one-line fix statement, " +
+		"grouped as a block per feature epic, then Features / Enhancements / Bug Fixes / Hotfixes / Other, as Slack-ready text. Also lists what was left out and why. " +
+		"READ-ONLY: it never posts or changes tickets. Show the result first, and post it with queue_slack_message or send_slack_message_now only if the user asks. " +
+		"COLUMNS ARE REQUIRED: if the user didn't name them, don't guess. Call with list_columns=true, show the real columns and ask. " +
+		"Defaults to the current sprint. \"Exclude website tickets\" means exclude_subsystems=[\"Website\"].",
 	"inputSchema": map[string]interface{}{
 		"type": "object",
 		"properties": map[string]interface{}{
 			"list_columns": map[string]interface{}{
 				"type":        "boolean",
-				"description": "Only return the available columns and sprints (with the default sprint) so you can ask the user what to include. No report is generated.",
+				"description": "Only list the columns and sprints, to ask the user. No report.",
 			},
 			"columns": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
-				"description": "Board column(s) / states to include, e.g. [\"Stage\", \"Ready for Stage\"]. Matched case-insensitively against the real columns. Required unless list_columns is true.",
+				"description": "Columns to include, e.g. [\"Stage\", \"Ready for Stage\"]. Required unless list_columns.",
 			},
 			"sprint_name": map[string]interface{}{
 				"type":        "string",
-				"description": "Sprint to scope to. Omit (or \"current\") for the current sprint, same as the UI default. \"all\" = no sprint filter (whole project).",
+				"description": "Omit or \"current\" for the current sprint, \"all\" for the whole project.",
 			},
 			"updated": map[string]interface{}{
 				"type":        "string",
 				"enum":        []string{"all", "today", "yesterday"},
-				"description": "Same as the UI's date pills: only tickets last updated today / yesterday. Default \"all\".",
+				"description": "Only tickets last updated today or yesterday. Default \"all\".",
 			},
 			"exclude_subsystems": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
-				"description": "Exclude tickets whose Subsystem equals one of these (case-insensitive), e.g. [\"Website\"] for website tickets.",
+				"description": "Subsystems to leave out, e.g. [\"Website\"].",
 			},
 			"exclude_types": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
-				"description": "Exclude tickets whose Type equals one of these (case-insensitive). Tickets without a Type count as \"Other\".",
+				"description": "Types to leave out. No type counts as \"Other\".",
 			},
 			"exclude_tags": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
-				"description": "Exclude tickets carrying one of these YouTrack tags. Unknown tag names are reported as warnings.",
+				"description": "YouTrack tags to leave out.",
 			},
 			"exclude_keywords": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
-				"description": "Exclude tickets whose summary contains one of these strings (case-insensitive).",
+				"description": "Leave out tickets whose summary contains one of these.",
 			},
 			"exclude_ids": map[string]interface{}{
 				"type":        "array",
@@ -70,11 +66,11 @@ var generateDeploymentReportToolSchema = map[string]interface{}{
 			"include_ids": map[string]interface{}{
 				"type":        "array",
 				"items":       map[string]interface{}{"type": "string"},
-				"description": "Readable ticket IDs to always include, even if they are outside the chosen columns/sprint or match an exclusion.",
+				"description": "Ticket IDs to always include, even outside the columns or excluded.",
 			},
 			"generate_fix_statements": map[string]interface{}{
 				"type":        "boolean",
-				"description": "Default true: AI rewrites each ticket into a fix statement (as in the UI). false = use the raw ticket summaries, much faster.",
+				"description": "Default true. false uses the raw summaries, much faster.",
 			},
 		},
 		"required": []string{},
