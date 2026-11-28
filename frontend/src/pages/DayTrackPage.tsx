@@ -1141,12 +1141,7 @@ export function DayTrackPage() {
     if (exportMode === 'today') {
       allEntries = [...entries]
     } else {
-      const token = localStorage.getItem('token')
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/daytrack/entries/range?start=${start}&end=${end}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      if (!res.ok) throw new Error('Failed to fetch range')
-      allEntries = await res.json()
+      allEntries = await dayTrackApi.getEntriesRange(start, end)
     }
     if (!exportBreaks) allEntries = allEntries.filter(e => e.category !== 'Breaks')
 
