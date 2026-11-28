@@ -25,7 +25,7 @@ import { useWorkflowConfig } from '../hooks/useWorkflowConfig'
 import '../styles/pages/daytrack.css'
 import {
   DEFAULT_CATS, REPORT_EXCLUDED_CATS, NOT_IN_PROGRESS_CATS,
-  catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, timeToMins,
+  catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, clockHHMM, setDayTrackTimezone, timeToMins,
   addMinute, calcDuration, minsLabel, truncateChannel, statusLabel,
   nearestAllowedCategory, plannedStatusLabel, dtRelativeTime, detectCategory,
   type Toast,
@@ -455,7 +455,7 @@ export function DayTrackPage() {
     const mins = Math.round(elapsed / 60000)
     const now = new Date()
     const startD = new Date(timerStartRef.current)
-    const fmt = (d: Date) => to12h(`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`)
+    const fmt = clockHHMM // the Day Track timezone, same as every other time on the page
     const name = tName.trim()
     try {
       const created = await dayTrackApi.createEntry({
@@ -835,6 +835,12 @@ export function DayTrackPage() {
     try {
       const cfg = await dayTrackApi.getSlackConfig()
       setSlackCfg(cfg.keyword_rules?.length ? cfg : { ...cfg, keyword_rules: DEFAULT_KEYWORD_RULES })
+      // The page opened on the default timezone's today. Once the user's own timezone is known,
+      // move to their today, unless they already picked another date.
+      const openedOn = toDateStr(new Date())
+      setDayTrackTimezone(cfg.timezone)
+      const today = toDateStr(new Date())
+      setDate(d => (d === openedOn ? today : d))
     } catch {
       setSlackCfg({ channel_id: '', channel_name: '', slack_user_id: '', keyword_rules: DEFAULT_KEYWORD_RULES, enabled: true, dest_channel_id: '', dest_channel_name: '', timezone: 'Asia/Kolkata', auto_send_enabled: false })
     } finally {
@@ -887,6 +893,7 @@ export function DayTrackPage() {
     setSlackCfgSaving(true)
     try {
       await dayTrackApi.saveSlackConfig(slackCfg)
+      setDayTrackTimezone(slackCfg.timezone) // a new timezone applies to the page right away
       toast('Slack auto-log config saved')
     } catch { toast('Failed to save config', 'warn') }
     finally { setSlackCfgSaving(false) }
