@@ -164,6 +164,7 @@ func (h *DayTrackHandler) TriggerSlackScan(w http.ResponseWriter, r *http.Reques
 		LastScannedTS: cfg.LastScannedTS,
 		BotToken:      botToken,
 		KeywordRules:  cfg.KeywordRules,
+		Timezone:      cfg.Timezone, // without it the scan reads every message time as UTC
 	}
 	// Use a detached context — r.Context() is cancelled as soon as the HTTP response is sent.
 	go func() {
