@@ -1031,6 +1031,9 @@ export function DayTrackPage() {
       .map(l => l.trim())
       .filter(l => l.startsWith('- ') || l.startsWith('• '))
       .map(l => l.replace(/^[-•]\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1').trim())
+    // Lines are matched to entries by position, so one dropped or merged line would shift every
+    // name after it onto the wrong entry. If the counts differ, keep the original names.
+    if (rephrasedLines.length !== sentEntries.length) return nameMap
     sentEntries.forEach((e, i) => {
       if (i < rephrasedLines.length && rephrasedLines[i]) nameMap.set(e.id, rephrasedLines[i])
     })
