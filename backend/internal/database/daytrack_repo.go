@@ -332,12 +332,15 @@ func (r *DayTrackRepository) UpsertInProgressPlanned(ctx context.Context, userID
 // are no longer in an in-progress state — e.g. the user moved the ticket to Dev directly
 // in YouTrack, bypassing the drag-to-Today's-Log flow that would normally clean this up.
 // stillOpenIssueIDs is the current, live "still in progress" list from this scan; anything
-// tracked as in_progress whose issue ID isn't in that list gets removed.
+// the scan itself tracks as in_progress whose issue ID isn't in that list gets removed. Only
+// the scan's own rows (external_ref yt-inprogress-*) count: a ticket entry the user carried to
+// Planned keeps its own ref, and it must stay until the user finishes or deletes it.
 func (r *DayTrackRepository) PruneStaleInProgressPlanned(ctx context.Context, userID string, stillOpenIssueIDs []string) error {
 	pool := GetPool()
 	_, err := pool.Exec(ctx,
 		`DELETE FROM daytrack_planned
 		 WHERE user_id=$1 AND entry_source='youtrack' AND status='in_progress'
+		   AND external_ref LIKE 'yt-inprogress-%'
 		   AND (youtrack_issue_id IS NULL OR NOT (youtrack_issue_id = ANY($2)))`,
 		userID, stillOpenIssueIDs)
 	return err
