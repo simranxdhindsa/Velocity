@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -265,5 +266,20 @@ func TestMatchDayTrackCategory(t *testing.T) {
 	}
 	if _, ok := mcpMatchDayTrackCategory("Devops", cats); ok {
 		t.Fatal("an unknown category must not match")
+	}
+}
+
+func TestDayTrackFutureDateRule(t *testing.T) {
+	clock := dayTrackClockContext{IsToday: false, Today: "2026-11-30", NowMins: 600, LatestEndMins: -1}
+	cats := dayTrackBuiltInCategories
+	done, err := mcpDTPlanTask(context.Background(), "u", "2026-12-01", mcpDTAddInput{Name: "Velocity: shipped a fix", Category: "Development"}, cats, clock)
+	if err != nil {
+		t.Fatalf("done work on a future date the user asked for must be allowed: %v", err)
+	}
+	if done.Times.Start != "" || done.Times.End != "" {
+		t.Errorf("a future day gets no invented times, got %q to %q", done.Times.Start, done.Times.End)
+	}
+	if _, err := mcpDTPlanTask(context.Background(), "u", "2026-12-01", mcpDTAddInput{Name: "Velocity: still going", Category: "Development", Status: "in_progress"}, cats, clock); err == nil {
+		t.Error("in progress on a future date must be refused")
 	}
 }

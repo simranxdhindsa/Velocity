@@ -34,7 +34,7 @@ var addDaytrackEntriesToolSchema = map[string]interface{}{
 			},
 			"date": map[string]interface{}{
 				"type":        "string",
-				"description": "YYYY-MM-DD, 'today' or 'yesterday', in the user's Day Track timezone. Defaults to today. Finished work can't be logged on a future date.",
+				"description": "YYYY-MM-DD, 'today' or 'yesterday', in the user's Day Track timezone. Defaults to today. Done or planned work may go on a future date when the user asks for that date; in progress can't.",
 			},
 			"entries": map[string]interface{}{
 				"type":        "array",
@@ -191,8 +191,10 @@ func mcpDTPlanTask(ctx context.Context, userID, date string, in mcpDTAddInput, c
 	if status != "done" && (strings.TrimSpace(in.EndTime) != "" || in.DurationMins != nil) {
 		return task, fmt.Errorf("%q is %s, so it has no end time or duration yet", in.Name, status)
 	}
-	if status != "planned" && date > clock.Today {
-		return task, fmt.Errorf("%s is in the future. Only planned work can go on a future date", date)
+	// Done work may go on a future date when the user asks for it (logging the day ahead), and
+	// gets no invented times there. In progress means work going on now, so never a future date.
+	if status == "in_progress" && date > clock.Today {
+		return task, fmt.Errorf("%s is in the future, and in progress means work going on now. Log it as done or planned", date)
 	}
 
 	if id := strings.TrimSpace(in.ParentEntryID); id != "" {
