@@ -17,9 +17,10 @@ var mcpToolsVersion = func() string {
 	return hex.EncodeToString(sum[:6])
 }()
 
+// Every result carries the note until the app reloads, so it asks for one mention per conversation.
 const mcpToolsUpdatedNote = "Note for the assistant: Velocity's tools were updated since this connection loaded them, " +
-	"so some tools or rules here may be out of date. Tell the user to reconnect the Velocity connector " +
-	"(in Claude Code run /mcp and reconnect velocity) to load the latest tools."
+	"so some tools or rules here may be out of date. Tell the user once in this conversation, not after every call, " +
+	"to reconnect Velocity in their app's connector or MCP settings (in Claude Code: /mcp) to load the latest tools."
 
 // withToolsUpdatedNote appends the reconnect note as an extra text block to a tool result.
 // A JSON-RPC error gets it on its message, since a call to a tool that was removed or
