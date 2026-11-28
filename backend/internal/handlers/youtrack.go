@@ -4425,10 +4425,9 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 		createdAt := time.UnixMilli(issue.Created).In(loc)
 		timeStr := createdAt.Format("3:04 PM")
 		dateStr := createdAt.Format("2006-01-02")
-		entryName := issueID + ": " + issue.Summary
-		if len(entryName) > 120 {
-			entryName = entryName[:117] + "..."
-		}
+		// Cut by character: a byte cut can split an emoji or curly quote, and the database
+		// rejects the broken text, so the entry would never be saved.
+		entryName := truncate(issueID+": "+issue.Summary, 119)
 		extRef := "yt-create-" + issueID
 
 		entry, createErr := h.dayTrackRepo.CreateEntrySourced(ctx, userID, dateStr,
@@ -4639,10 +4638,9 @@ func (h *YouTrackHandler) scanYouTrackTicketsForUser(ctx context.Context, userID
 					issueID = issue.ID
 				}
 				openIssueIDs = append(openIssueIDs, issueID)
-				entryName := issueID + ": " + issue.Summary
-				if len(entryName) > 120 {
-					entryName = entryName[:117] + "..."
-				}
+				// Cut by character: a byte cut can split an emoji or curly quote, and the database
+				// rejects the broken text, so the entry would never be saved.
+				entryName := truncate(issueID+": "+issue.Summary, 119)
 				extRef := "yt-inprogress-" + issueID
 				planned, upsertErr := h.dayTrackRepo.UpsertInProgressPlanned(ctx, userID, scanDate,
 					entryName, "Development", nowStr, nowStr, extRef, issueID)
