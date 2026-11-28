@@ -668,12 +668,13 @@ func (h *DayTrackHandler) UpdatePlanned(w http.ResponseWriter, r *http.Request) 
 		WhenType      string `json:"when_type"`
 		Notes         string `json:"notes"`
 		Status        string `json:"status"`
+		EntryDate     string `json:"entry_date"` // optional: moves the item to another day
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	item, err := h.repo.UpdatePlanned(r.Context(), id, userID, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status)
+	item, err := h.repo.UpdatePlanned(r.Context(), id, userID, body.Name, body.Category, body.ScheduledTime, body.StartTime, body.EndTime, body.WhenType, body.Notes, body.Status, body.EntryDate)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

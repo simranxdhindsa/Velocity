@@ -57,6 +57,13 @@ export function fmtDate(day: string): string {
   return new Date(day + 'T00:00:00Z').toLocaleString('en-IN', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+/** The calendar day after "2026-11-30", as "2026-12-01". */
+export function nextDay(day: string): string {
+  const d = new Date(day + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
 /** The clock time of d in the Day Track timezone, as "2:30 PM". */
 export function clockHHMM(d: Date): string {
   return to12h(d.toLocaleString('en-IN', { timeZone: dayTrackTZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))

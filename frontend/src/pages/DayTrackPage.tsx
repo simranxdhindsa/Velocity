@@ -25,7 +25,7 @@ import { useWorkflowConfig } from '../hooks/useWorkflowConfig'
 import '../styles/pages/daytrack.css'
 import {
   DEFAULT_CATS, REPORT_EXCLUDED_CATS, NOT_IN_PROGRESS_CATS,
-  catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, clockHHMM, setDayTrackTimezone, timeToMins,
+  catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, clockHHMM, setDayTrackTimezone, nextDay, timeToMins,
   addMinute, calcDuration, minsLabel, truncateChannel, statusLabel,
   nearestAllowedCategory, plannedStatusLabel, dtRelativeTime, detectCategory,
   type Toast,
@@ -685,14 +685,27 @@ export function DayTrackPage() {
   }
 
 
+  // Moves everything still open in Planned & Carry Over to the next day: each item gets that
+  // day's date, so it leaves this day and shows up there. Tickets the YouTrack sync tracks stay,
+  // because the next sync puts them back on today while the ticket is in progress.
   async function carryAllUnfinished() {
-    const active = entries.filter(e => e.status === 'active' && !e.parent_entry_id)
-    try {
-      for (const e of active) {
-        await carryEntry(e)
-      }
-      toast(`${active.length} task(s) carried to tomorrow`)
-    } catch { toast('Failed to carry tasks', 'warn') }
+    const open = planned.filter(p => !p.id.startsWith('temp-') && !(p.external_ref ?? '').startsWith('yt-inprogress-'))
+    if (open.length === 0) { toast('Nothing left to carry', 'info'); return }
+    const tomorrow = nextDay(date)
+    const moved = new Set<string>()
+    for (const p of open) {
+      try {
+        await dayTrackApi.updatePlanned(p.id, {
+          name: p.name, category: p.category, scheduled_time: p.scheduled_time,
+          start_time: p.start_time, end_time: p.end_time, when_type: 'today',
+          notes: p.notes, status: p.status, entry_date: tomorrow,
+        })
+        moved.add(p.id)
+      } catch { /* counted below */ }
+    }
+    setPlanned(prev => prev.filter(p => !moved.has(p.id)))
+    if (moved.size === open.length) toast(`${moved.size} task(s) carried to tomorrow`)
+    else toast(`${moved.size} of ${open.length} tasks carried to tomorrow, some failed`, 'warn')
   }
 
   function openEdit(entry: DayTrackEntry) {

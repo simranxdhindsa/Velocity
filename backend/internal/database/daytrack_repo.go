@@ -346,16 +346,19 @@ func (r *DayTrackRepository) PruneStaleInProgressPlanned(ctx context.Context, us
 	return err
 }
 
-func (r *DayTrackRepository) UpdatePlanned(ctx context.Context, id, userID, name, category, scheduledTime, startTime, endTime, whenType, notes, status string) (*DayTrackPlanned, error) {
+// UpdatePlanned saves a Planned & Carry Over item. entryDate moves it to another day (carrying
+// it to tomorrow); "" keeps the date it has.
+func (r *DayTrackRepository) UpdatePlanned(ctx context.Context, id, userID, name, category, scheduledTime, startTime, endTime, whenType, notes, status, entryDate string) (*DayTrackPlanned, error) {
 	pool := GetPool()
 	var p DayTrackPlanned
 	err := pool.QueryRow(ctx,
-		`UPDATE daytrack_planned SET name=$3, category=$4, scheduled_time=$5, start_time=$6, end_time=$7, when_type=$8, notes=$9, status=$10, updated_at=NOW()
+		`UPDATE daytrack_planned SET name=$3, category=$4, scheduled_time=$5, start_time=$6, end_time=$7, when_type=$8, notes=$9, status=$10,
+		        entry_date=COALESCE(NULLIF($11, '')::date, entry_date), updated_at=NOW()
 		 WHERE id=$1 AND user_id=$2
 		 RETURNING id, user_id, entry_date::text, name, category, COALESCE(scheduled_time,''),
 		           COALESCE(start_time,''), COALESCE(end_time,''), when_type, COALESCE(notes,''), status,
 		           COALESCE(entry_source,'manual'), COALESCE(external_ref,''), youtrack_issue_id, created_at, updated_at`,
-		id, userID, name, category, nullStr(scheduledTime), nullStr(startTime), nullStr(endTime), whenType, notes, status,
+		id, userID, name, category, nullStr(scheduledTime), nullStr(startTime), nullStr(endTime), whenType, notes, status, entryDate,
 	).Scan(&p.ID, &p.UserID, &p.EntryDate, &p.Name, &p.Category,
 		&p.ScheduledTime, &p.StartTime, &p.EndTime, &p.WhenType, &p.Notes, &p.Status,
 		&p.EntrySource, &p.ExternalRef, &p.YoutrackIssueID, &p.CreatedAt, &p.UpdatedAt)

@@ -317,7 +317,7 @@ func mcpDTUpdatePlanned(ctx context.Context, id interface{}, userID string, p mc
 			return toolError(id, err.Error())
 		}
 	}
-	updated, err := mcpDayTrackRepo.UpdatePlanned(ctx, item.ID, userID, name, category, scheduled, start, item.EndTime, when, notes, status)
+	updated, err := mcpDayTrackRepo.UpdatePlanned(ctx, item.ID, userID, name, category, scheduled, start, item.EndTime, when, notes, status, "")
 	if err != nil {
 		return toolError(id, "failed to update the item: "+err.Error())
 	}
