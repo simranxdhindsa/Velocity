@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -160,7 +161,7 @@ func rpcErr(id interface{}, code int, msg string) rpcResponse {
 // open and send periodic heartbeats until the client disconnects.
 
 func (h *MCPHandler) HandleSSE(w http.ResponseWriter, r *http.Request) {
-	userID := h.resolveUser(r)
+	userID, _, _ := h.resolveUser(r)
 	if userID == "" {
 		frontendURL := strings.TrimRight(os.Getenv("FRONTEND_URL"), "/")
 		if frontendURL == "" {
@@ -210,7 +211,7 @@ func (h *MCPHandler) HandleSSE(w http.ResponseWriter, r *http.Request) {
 
 func (h *MCPHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	// Resolve user from the Authorization: Bearer header
-	userID := h.resolveUser(r)
+	userID, toolsVersion, token := h.resolveUser(r)
 	if userID == "" {
 		// Include WWW-Authenticate so Claude.ai discovers our OAuth server
 		frontendURL := strings.TrimRight(os.Getenv("FRONTEND_URL"), "/")
@@ -251,9 +252,20 @@ func (h *MCPHandler) Handle(w http.ResponseWriter, r *http.Request) {
 
 	case "tools/list":
 		resp = rpcOK(req.ID, map[string]interface{}{"tools": mcpTools})
+		if toolsVersion != mcpToolsVersion {
+			if err := h.tokenRepo.SetToolsVersion(r.Context(), token, mcpToolsVersion); err != nil {
+				slog.WarnContext(r.Context(), "MCP client loaded the tools but saving which version failed, so it may be asked to reconnect again", "error", err.Error())
+			} else if toolsVersion != "" {
+				slog.InfoContext(r.Context(), "mcp client loaded new tools", "tools_version", mcpToolsVersion)
+			}
+		}
 
 	case "tools/call":
 		resp = h.callTool(r, req.ID, req.Params, userID)
+		if toolsVersion != mcpToolsVersion {
+			resp = withToolsUpdatedNote(resp)
+			slog.InfoContext(r.Context(), "mcp client on old tools", "tools_version", toolsVersion)
+		}
 
 	default:
 		resp = rpcErr(req.ID, -32601, "method not found: "+req.Method)
@@ -295,21 +307,26 @@ func toolError(id interface{}, text string) rpcResponse {
 	})
 }
 
-func (h *MCPHandler) resolveUser(r *http.Request) string {
+// resolveUser returns the token's user, the tool list version that client last loaded,
+// and the token itself (to record a new version). All "" when the token is not valid.
+func (h *MCPHandler) resolveUser(r *http.Request) (userID, toolsVersion, token string) {
 	// ?token= is deliberately not accepted: URLs end up in access and proxy
 	// logs, browser history and Referer headers, which would leak the token.
 	if r.URL.Query().Has("token") {
 		log.Printf("[MCP] ✗ rejected request with ?token= query param, use the Authorization: Bearer header")
-		return ""
+		return "", "", ""
 	}
 	auth := r.Header.Get("Authorization")
 	if !strings.HasPrefix(auth, "Bearer ") {
-		return ""
+		return "", "", ""
 	}
-	token := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+	token = strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
 	if token == "" {
-		return ""
+		return "", "", ""
 	}
-	userID, _ := h.tokenRepo.GetUserByToken(r.Context(), token)
-	return userID
+	userID, toolsVersion, _ = h.tokenRepo.GetUserByToken(r.Context(), token)
+	if userID == "" {
+		return "", "", ""
+	}
+	return userID, toolsVersion, token
 }

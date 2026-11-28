@@ -1297,6 +1297,8 @@ WHERE bot_type = 'ticket_parser'`,
 		`ALTER TABLE user_mcp_tokens ADD COLUMN IF NOT EXISTS client_id TEXT NOT NULL DEFAULT 'legacy'`,
 		`ALTER TABLE user_mcp_tokens ADD COLUMN IF NOT EXISTS client_name TEXT NOT NULL DEFAULT ''`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_user_mcp_tokens_user_client ON user_mcp_tokens(user_id, client_id)`,
+		// Fingerprint of the tool list this client last loaded, so tool calls can tell it to reconnect after tools change.
+		`ALTER TABLE user_mcp_tokens ADD COLUMN IF NOT EXISTS tools_version TEXT NOT NULL DEFAULT ''`,
 
 		// default_send_time/timezone above are per-user preferences, not per-client,
 		// so they move to their own table now that a user can have multiple token rows.

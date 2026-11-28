@@ -64,24 +64,34 @@ func (r *MCPTokenRepository) GenerateToken(ctx context.Context, userID, clientID
 }
 
 // GetUserByToken resolves a plain-text token to a userID and records last_used_at.
+// toolsVersion is the tool list fingerprint this client last loaded ("" if never).
 // Returns "" if not found.
-func (r *MCPTokenRepository) GetUserByToken(ctx context.Context, plain string) (string, error) {
+func (r *MCPTokenRepository) GetUserByToken(ctx context.Context, plain string) (userID, toolsVersion string, err error) {
 	pool := GetPool()
 	if pool == nil {
-		return "", nil
+		return "", "", nil
 	}
 	hash := sha256sum(plain)
-	var userID string
-	err := pool.QueryRow(ctx, `
+	err = pool.QueryRow(ctx, `
 		UPDATE user_mcp_tokens
 		SET last_used_at = NOW()
 		WHERE token_hash = $1
-		RETURNING user_id
-	`, hash).Scan(&userID)
+		RETURNING user_id, tools_version
+	`, hash).Scan(&userID, &toolsVersion)
 	if err != nil {
-		return "", nil // not found
+		return "", "", nil // not found
 	}
-	return userID, nil
+	return userID, toolsVersion, nil
+}
+
+// SetToolsVersion records the tool list fingerprint a client just loaded.
+func (r *MCPTokenRepository) SetToolsVersion(ctx context.Context, plain, version string) error {
+	pool := GetPool()
+	if pool == nil {
+		return fmt.Errorf("database not available")
+	}
+	_, err := pool.Exec(ctx, `UPDATE user_mcp_tokens SET tools_version = $2 WHERE token_hash = $1`, sha256sum(plain), version)
+	return err
 }
 
 // RevokeToken deletes one client's token for a user, leaving the user's other

@@ -124,3 +124,15 @@ func TestPrettyPanicStackSkipsMiddlewareFrames(t *testing.T) {
 		t.Errorf("panic site missing:\n%s", out)
 	}
 }
+
+func TestPrettyMCPToolsVersion(t *testing.T) {
+	buf := prettySetup(t, false)
+	slog.Info("mcp client on old tools", "tools_version", "1a2940276cb2")
+	slog.Info("mcp client loaded new tools", "tools_version", "ffee00112233")
+	out := buf.raw()
+	for _, want := range []string{"🔄", "MCP client is on old tools, asked the user to reconnect", "Last loaded tools version 1a2940276cb2", "MCP client loaded the latest tools", "Tools version ffee00112233"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+}
