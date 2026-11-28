@@ -12,29 +12,26 @@ import (
 
 var addDaytrackEntriesToolSchema = map[string]interface{}{
 	"name": "add_daytrack_entries",
-	"description": "Adds work to the caller's own Day Track. RULE: one entry is one task on one line. When the user did several things, pass one item in `entries` per task, never one line joined with 'and'. " +
-		"Multi-line, bulleted or semicolon-separated names are split into separate entries automatically, and a name over 160 characters is refused rather than cut off. " +
-		"Always draft each name as '<Project>: <what changed>', project name first, before the first call, for example 'Velocity: new feature added to the MCP' or 'Velocity: fixed the Chats AI buttons failing, caused by a removed Groq model'. " +
-		"Leave out `category` unless the user named one: Velocity picks it from the task, and the result says which it chose in `category_source`. " +
-		"Leave out times unless the user stated them: a single task runs from one minute after the last entry until now, several tasks in one call are stamped with the current time and no duration, and on a past date times stay blank. Never invent times or durations. " +
-		"`status` done (default) goes to Today's Log. in_progress and planned go to Planned & Carry Over, because Today's Log only holds finished work. " +
-		"A task already logged that day is skipped and listed under `skipped`, so retrying is safe. " +
-		"NEVER call this on your own after finishing a task. Call it only when the user explicitly asked in this conversation to add work to Day Track, with user_requested: true. " +
-		"That first call saves nothing and returns a preview: show it to the user and ask them to add it as is or edit it. If they edit, call again without confirmed and show the new preview. Only after they reply yes, call again with the same entries and confirmed: true. If they say no, add nothing.",
+	"description": "Adds work to the caller's own Day Track, one task per entry: never join two tasks with 'and'. " +
+		"Draft each name as '<Project>: <what changed>' first, e.g. 'Velocity: new feature added to the MCP'. Multi-line or bulleted names are split; over 160 characters is refused. " +
+		"Velocity fills in category and times unless the user gave them. Never invent times. " +
+		"done (default) goes to Today's Log, in_progress and planned to Planned & Carry Over. A task already logged that day is skipped, so retrying is safe. " +
+		"NEVER call this on your own after finishing a task: only when the user asked in this conversation, with user_requested: true. " +
+		"That call saves nothing and returns a preview. Show it and ask to add it as is or edit it (an edit gets a new preview). Only after a yes, call again with the same entries and confirmed: true.",
 	"inputSchema": map[string]interface{}{
 		"type": "object",
 		"properties": map[string]interface{}{
 			"user_requested": map[string]interface{}{
 				"type":        "boolean",
-				"description": "Must be true, and only when the user explicitly asked in this conversation to add these to Day Track. Finishing a task is not a request.",
+				"description": "True only when the user asked in this conversation. Finishing a task is not a request.",
 			},
 			"confirmed": map[string]interface{}{
 				"type":        "boolean",
-				"description": "Set true only after you showed the user the preview from a call without it and they replied yes. Without it nothing is saved.",
+				"description": "True only after the user said yes to the preview. Without it nothing is saved.",
 			},
 			"date": map[string]interface{}{
 				"type":        "string",
-				"description": "YYYY-MM-DD, 'today' or 'yesterday', in the user's Day Track timezone. Defaults to today. Done or planned work may go on a future date when the user asks for that date; in progress can't.",
+				"description": "YYYY-MM-DD, 'today' or 'yesterday' in the user's timezone, default today. A future date the user asked for takes done or planned, not in_progress.",
 			},
 			"entries": map[string]interface{}{
 				"type":        "array",
@@ -48,23 +45,23 @@ var addDaytrackEntriesToolSchema = map[string]interface{}{
 						},
 						"category": map[string]interface{}{
 							"type":        "string",
-							"description": "Only if the user named one. Must already exist. An unknown category returns the list of real ones. Don't create one unless the user asks.",
+							"description": "Only if the user named one. Must exist; don't create one unless asked.",
 						},
 						"start_time": map[string]interface{}{
 							"type":        "string",
-							"description": "Only if the user stated it, e.g. '2:30 PM', '2pm', '14:30' or 'now'. For a planned task this is the scheduled time. Always include AM or PM unless using 24-hour time.",
+							"description": "Only if stated: '2:30 PM', '2pm', '14:30' or 'now'. For planned, the scheduled time.",
 						},
 						"end_time": map[string]interface{}{
 							"type":        "string",
-							"description": "Only if the user stated it. Same forms as start_time. Not for in_progress or planned tasks.",
+							"description": "Only if stated. Done tasks only.",
 						},
 						"duration_mins": map[string]interface{}{
 							"type":        "integer",
-							"description": "Only if the user stated how long it took. Not for in_progress or planned tasks.",
+							"description": "Only if stated. Done tasks only.",
 						},
 						"notes": map[string]interface{}{
 							"type":        "string",
-							"description": "Optional one-line note, at most 160 characters. Shown after the name in the Slack report.",
+							"description": "Optional, one line, at most 160 characters.",
 						},
 						"status": map[string]interface{}{
 							"type":        "string",
@@ -78,7 +75,7 @@ var addDaytrackEntriesToolSchema = map[string]interface{}{
 						},
 						"parent_entry_id": map[string]interface{}{
 							"type":        "string",
-							"description": "Adds this as a subtask of a Today's Log entry on the same date. Get the id from get_daytrack.",
+							"description": "Makes it a subtask of a Today's Log entry on the same date (id from get_daytrack).",
 						},
 					},
 					"required": []string{"name"},
@@ -86,7 +83,7 @@ var addDaytrackEntriesToolSchema = map[string]interface{}{
 			},
 			"allow_duplicates": map[string]interface{}{
 				"type":        "boolean",
-				"description": "Log a task even if the same name is already in Today's Log that day. Only when the user really did it twice. Default false.",
+				"description": "Log it even if the same name is already logged that day. Only when it was really done twice.",
 			},
 		},
 		"required": []string{"user_requested", "entries"},
