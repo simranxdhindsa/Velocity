@@ -4091,19 +4091,6 @@ func devEnvFromState(fromState, toState string) (env, extSuffix, label string, o
 	return "", "", "", false
 }
 
-// nowIST returns the current time in Asia/Kolkata. The DayTrack entries below are
-// formatted and stored as plain "3:04 PM" wall-clock strings (no timezone info), so a
-// bare time.Now() renders in whatever zone the server process happens to run in — on
-// this project's server that's UTC, which showed up as entries logged ~5:30 early.
-// Falls back to time.Now() (UTC) if the zone database entry is somehow unavailable.
-func nowIST() time.Time {
-	loc, err := time.LoadLocation("Asia/Kolkata")
-	if err != nil {
-		return time.Now()
-	}
-	return time.Now().In(loc)
-}
-
 // logYouTrackTestedToDayTrack logs a "Verified on <env>" DayTrack entry for the person who moved the ticket.
 func (h *YouTrackHandler) logYouTrackTestedToDayTrack(ctx context.Context, issueID, summary, moverName, fromState, toState string) {
 	env, extSuffix, ok := testedEnvFromState(fromState, toState)
@@ -4118,7 +4105,7 @@ func (h *YouTrackHandler) logYouTrackTestedToDayTrack(ctx context.Context, issue
 		log.Printf("[YouTrack Webhook] DayTrack tested log: no user found for mover %q: %v", moverName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 	entryName := issueID + ": Verified on " + env
 	if summary != "" {
 		full := issueID + ": " + summary + " – Verified on " + env
@@ -4176,7 +4163,7 @@ func (h *YouTrackHandler) logYouTrackDevToDayTrack(ctx context.Context, issueID,
 		log.Printf("[YouTrack Webhook] DayTrack dev log SKIPPED for %s: mover %q owns a subsystem but has no Velocity account (no matching users.name) — %v", issueID, moverName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 
 	// Start time = the most recent time this ticket entered the state it's leaving right
 	// now (fromState) — e.g. the latest "→ In Progress" transition. ORDER BY ... DESC LIMIT 1
@@ -4190,10 +4177,7 @@ func (h *YouTrackHandler) logYouTrackDevToDayTrack(ctx context.Context, issueID,
 		WHERE issue_id = $1 AND to_state = $2
 		ORDER BY transitioned_at DESC LIMIT 1
 	`, issueID, fromState).Scan(&lastEnteredAt); err == nil {
-		loc, _ := time.LoadLocation("Asia/Kolkata")
-		if loc != nil {
-			lastEnteredAt = lastEnteredAt.In(loc)
-		}
+		lastEnteredAt = lastEnteredAt.In(now.Location())
 		startTime = lastEnteredAt
 		mins := int(now.Sub(lastEnteredAt).Minutes())
 		if mins > 0 {
@@ -4277,7 +4261,7 @@ func (h *YouTrackHandler) logYouTrackRejectedToDayTrack(ctx context.Context, iss
 		log.Printf("[YouTrack Webhook] DayTrack rejected log: no user found for mover %q: %v", moverName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 	entryName := fmt.Sprintf("%s: QA Rejected — %s → %s", issueID, fromState, toState)
 	if summary != "" {
 		full := fmt.Sprintf("%s: %s – QA Rejected (%s → %s)", issueID, summary, fromState, toState)
@@ -4313,7 +4297,7 @@ func (h *YouTrackHandler) logYouTrackCreationToDayTrack(ctx context.Context, iss
 		log.Printf("[YouTrack Webhook] DayTrack creation log: no user found for creator %q: %v", creatorName, err)
 		return
 	}
-	now := nowIST()
+	now := time.Now().In(mcpDayTrackClockFor(ctx, userID).Loc) // their Day Track timezone
 	timeStr := now.Format("3:04 PM")
 	dateStr := now.Format("2006-01-02")
 	// Cut by character, not byte, or an emoji or curly quote is split and the save fails.
