@@ -123,3 +123,9 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 
 ## 2026-12-02: Deployment report tool output as Slack bullets
 - `generate_deployment_report` now writes each ticket as `• <https://loop.youtrack.cloud/issue/ARD-123|ARD-123> Subsystem: fix`, with bold group headings and empty groups left out. The tool description tells assistants to keep that format. The tab's Copy text is unchanged.
+
+## 2026-12-02: MCP follows the team's YouTrack ticket guideline
+- New tools `post_implementation_comment` (developer, before testing) and `post_test_comment` (tester, after testing). Each posts the guideline's fields under a fixed bold heading and refuses to post with any field empty.
+- The "no comment, no move" rule lives in the YouTrack workflow `handoff-comments` (rule `require-handoff-comments`, attached to Ardoise), so it covers board drags and Velocity moves alike. On Features and Enhancements created from 2026-12-02, the person moving the ticket must have commented on it before moving it to Dev or Mobile Done (developer) or Ready for Stage, Ready For Prod or Verified (QA). Any wording counts. First version matched fixed headings and blocked ARD-3203 (hand-written test comment, ticket older than the rule); replaced by the author check.
+- `edit_youtrack_ticket` and `bulk_update_tickets` recognise that refusal and tell the AI to ask for a comment (or draft one), post it with `add_youtrack_comment` once approved, then retry.
+- Type is now only Feature, Enhancement, Bug, Regression, Task or Epic. Priority is read from the board's Priority field, minus Show-stopper (P levels are client findings, A levels our own). Both required on create. Hotfix is no longer a type: any P0 or A0 ticket goes under the Hotfixes epic.
