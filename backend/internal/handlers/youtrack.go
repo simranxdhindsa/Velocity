@@ -1274,6 +1274,9 @@ func (h *YouTrackHandler) UpdateIssue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	issue, err := client.UpdateIssue(r.Context(), issueID, updateReq)
+	if writeYouTrackRefusal(w, r, issueID, err) {
+		return
+	}
 	if err != nil {
 		http.Error(w, "Failed to update issue: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -1323,6 +1326,9 @@ func (h *YouTrackHandler) UpdateIssueState(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := client.UpdateIssueState(r.Context(), issueID, req.State); err != nil {
+		if writeYouTrackRefusal(w, r, issueID, err) {
+			return
+		}
 		http.Error(w, "Failed to update state: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
