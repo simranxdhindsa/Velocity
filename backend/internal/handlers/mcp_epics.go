@@ -55,7 +55,7 @@ func epicFor(epics []youtrack.Issue, typeName, epic string) (*youtrack.Issue, st
 	}
 	name := bucketEpicNames[strings.ToLower(strings.TrimSpace(typeName))]
 	if name == "" {
-		return nil, "Every ticket must belong to an epic. Pass epic, or use type Bug, Enhancement, Regression, Hotfix, Feature or Task. Open epics: " + epicChoices(epics) + "."
+		return nil, "Every ticket must belong to an epic. Pass epic, or use type Bug, Enhancement, Regression, Feature or Task. Open epics: " + epicChoices(epics) + "."
 	}
 	for i := range epics {
 		if strings.EqualFold(strings.TrimSpace(epics[i].Summary), name) {

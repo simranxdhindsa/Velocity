@@ -15,7 +15,7 @@ var createYoutrackTicketToolSchema = map[string]interface{}{
 	"name": "create_youtrack_ticket",
 	"description": "Creates a YouTrack ticket, only after the user confirmed its details. " +
 		"By ticket role (whoami youtrack.ticket_role): a developer must pass testing_scenarios, QA or anyone with no subsystem must pass acceptance_criteria. Ask for the missing one first; the tool refuses without it. " +
-		"EPICS: every ticket goes under an epic, never Uncategorized. Call list_youtrack_epics first and pass epic when it belongs to a feature epic; otherwise leave it out and it goes under its type's epic (Bugs, Regressions, Hotfixes, or Enhancements, which also takes Features and Tasks). " +
+		"EPICS: every ticket goes under an epic, never Uncategorized. Call list_youtrack_epics first and pass epic when it belongs to a feature epic; otherwise leave it out and it goes under its type's epic (Bugs, Regressions, Enhancements, which also takes Features and Tasks, or Hotfixes for any P0 or A0). " +
 		"To create an epic, use type_name Epic with a plain feature name as summary (e.g. 'Composer'); it needs no testing scenarios or acceptance criteria.",
 	"inputSchema": map[string]interface{}{
 		"type": "object",
@@ -36,17 +36,18 @@ var createYoutrackTicketToolSchema = map[string]interface{}{
 				"type":        "string",
 				"description": "What must be true for it to be done (markdown list). Required for QA. Its own section, not in description.",
 			},
-			"type_name": map[string]string{
+			"type_name": map[string]interface{}{
 				"type":        "string",
-				"description": "Issue type: Bug, Feature, Enhancement, Hotfix, Regression, Task, or Epic.",
+				"description": "Feature (new), Enhancement (change to something existing), Bug (broken), Regression (worked before, broke after a change), Task (non-code: docs, research, config, releases) or Epic. A hotfix is a Bug or Regression with priority P0 or A0.",
+				"enum":        guidelineTypes,
 			},
 			"epic": map[string]string{
 				"type":        "string",
 				"description": "Open feature epic ID from list_youtrack_epics, e.g. ARD-3233. Omit to use the type's epic.",
 			},
-			"priority": map[string]string{
+			"priority": map[string]interface{}{
 				"type":        "string",
-				"description": "Priority: Show-stopper, P0, P1, P2, P3, A0, A1, A2, A3, or Normal.",
+				"description": "A value of the board's Priority field, e.g. P1 (client finding) or A1 (our own finding). Never Show-stopper. Ask the user, never guess. " + priorityMeaning,
 			},
 			"subsystem": map[string]string{
 				"type":        "string",
@@ -81,9 +82,18 @@ func mcpCreateYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, 
 	if err := json.Unmarshal(args, &a); err != nil || a.Summary == "" {
 		return rpcErr(id, -32602, "invalid arguments: summary is required")
 	}
+	if a.TypeName == "" || a.Priority == "" {
+		return toolError(id, "Every ticket needs a Type and a Priority. Ask the user for the missing one, then call again. "+priorityMeaning)
+	}
+	if reason := checkType(&a.TypeName); reason != "" {
+		return toolError(id, reason)
+	}
 	ytClient := mcpYTClient(ctx, userID)
 	if ytClient == nil {
 		return toolError(id, "YouTrack not configured — add your YouTrack integration in Velocity → Integrations")
+	}
+	if reason := checkPriority(&a.Priority, boardPriorities(ctx, ytClient)); reason != "" {
+		return toolError(id, reason)
 	}
 
 	isEpic := strings.EqualFold(strings.TrimSpace(a.TypeName), "Epic")
@@ -109,7 +119,7 @@ func mcpCreateYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, 
 			return toolError(id, "could not load open epics: "+err.Error())
 		}
 		var reason string
-		if epic, reason = epicFor(epics, a.TypeName, a.Epic); reason != "" {
+		if epic, reason = epicFor(epics, bucketTypeFor(a.TypeName, a.Priority), a.Epic); reason != "" {
 			return toolError(id, reason)
 		}
 	}

@@ -12,7 +12,7 @@ import (
 var editYoutrackTicketToolSchema = map[string]interface{}{
 	"name": "edit_youtrack_ticket",
 	"description": "Updates one or more fields of an existing YouTrack ticket. Only pass the fields you want to change — omitted fields are left untouched. " +
-		"Changing type_name moves the ticket to the new type's epic (Bugs, Regressions, Hotfixes, or Enhancements for Enhancement, Feature and Task) unless it is under a feature epic. " +
+		"Changing type_name moves the ticket to the new type's epic (Bugs, Regressions, Enhancements for Enhancement, Feature and Task, or Hotfixes for P0 and A0) unless it is under a feature epic. " +
 		"The catch-all epics are the board's fixed rows: their title, type, subsystem and state can't be changed. " +
 		"Setting type_name Epic also sets Subsystem Epic, which makes it a feature epic that list_youtrack_epics picks up. It gets a board row only once it is in the sprint shown: the next create_sprint adds it, or add it to the current sprint in YouTrack.",
 	"inputSchema": map[string]interface{}{
@@ -30,13 +30,14 @@ var editYoutrackTicketToolSchema = map[string]interface{}{
 				"type":        "string",
 				"description": "New description (markdown). Omit to leave unchanged. A 'Created by Velocity 🤖' footer on the ticket is kept automatically and can't be removed.",
 			},
-			"type_name": map[string]string{
+			"type_name": map[string]interface{}{
 				"type":        "string",
-				"description": "New type: Bug, Feature, Enhancement, Hotfix, Regression, Task, or Epic. Omit to leave unchanged.",
+				"description": "New type: Feature, Enhancement, Bug, Regression, Task or Epic. Omit to leave unchanged.",
+				"enum":        guidelineTypes,
 			},
-			"priority": map[string]string{
+			"priority": map[string]interface{}{
 				"type":        "string",
-				"description": "New priority: Show-stopper, P0, P1, P2, P3, A0, A1, A2, A3, or Normal. Omit to leave unchanged.",
+				"description": "New priority, a value of the board's Priority field (never Show-stopper). Omit to leave unchanged. " + priorityMeaning,
 			},
 			"subsystem": map[string]string{
 				"type":        "string",
@@ -69,9 +70,17 @@ func mcpEditYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, id
 	if err := json.Unmarshal(args, &a); err != nil || a.IssueID == "" {
 		return rpcErr(id, -32602, "invalid arguments: issue_id is required")
 	}
+	if reason := checkType(&a.TypeName); reason != "" {
+		return toolError(id, a.IssueID+" was not changed. "+reason)
+	}
 	ytClient := mcpYTClient(ctx, userID)
 	if ytClient == nil {
 		return toolError(id, "YouTrack not configured — add your YouTrack integration in Velocity → Integrations")
+	}
+	if a.Priority != "" {
+		if reason := checkPriority(&a.Priority, boardPriorities(ctx, ytClient)); reason != "" {
+			return toolError(id, a.IssueID+" was not changed. "+reason)
+		}
 	}
 	// Only set top-level fields if the caller actually provided them;
 	// omitempty on the struct handles zero values but we guard here too.
@@ -161,7 +170,11 @@ func mcpEditYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, id
 		if err != nil {
 			return toolError(id, "could not load open epics: "+err.Error())
 		}
-		target, reason := epicFor(epics, a.TypeName, "")
+		priority := a.Priority
+		if priority == "" {
+			priority = youtrack.GetCustomFieldValue(*current, "Priority")
+		}
+		target, reason := epicFor(epics, bucketTypeFor(a.TypeName, priority), "")
 		if reason != "" {
 			return toolError(id, a.IssueID+" was not changed. "+reason)
 		}
