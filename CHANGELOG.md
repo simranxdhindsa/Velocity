@@ -12,6 +12,10 @@
 - `post_test_comment`: QA posts what they tested and the result on a ticket in the team format, after you approve the text
 - `post_implementation_comment`: developers post what they built on a ticket in the team format, after you approve the text
 
+### Bug Fixes
+- A ticket move YouTrack refuses now puts the ticket back and shows why, on the boards, the ticket panel and Day Track
+- When YouTrack refuses a ticket move, Velocity now passes on YouTrack's reason instead of a raw error
+
 ## 2026-11-28
 
 ### Bug Fixes
