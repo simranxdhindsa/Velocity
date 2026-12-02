@@ -256,10 +256,16 @@ func deployCategoryRank(issueType string) int {
 // Deployment Report tab's "Copy" text: first one block per feature epic under
 // "Features in this release" (biggest first, tickets by type then subsystem),
 // then the remaining tickets in type sections in fixed order, sorted by
-// subsystem within each, "ID Subsystem: fix" per line.
-func buildDeploymentReportText(lines []deployReportLine) string {
+// subsystem within each. Each line is a Slack bullet with the ID linked to
+// baseURL ("• <url|ID> Subsystem: fix"), headings are bold, and groups with
+// no tickets are left out.
+func buildDeploymentReportText(lines []deployReportLine, baseURL string) string {
 	format := func(t deployReportLine) string {
-		return fmt.Sprintf("%s %s: %s", t.IDReadable, deploySubsystemLabel(t.Subsystem), t.FixStatement)
+		id := t.IDReadable
+		if baseURL != "" {
+			id = fmt.Sprintf("<%s/issue/%s|%s>", baseURL, t.IDReadable, t.IDReadable)
+		}
+		return fmt.Sprintf("• %s %s: %s", id, deploySubsystemLabel(t.Subsystem), t.FixStatement)
 	}
 	bySection := map[string][]deployReportLine{}
 	byEpic := map[string][]deployReportLine{}
@@ -286,7 +292,7 @@ func buildDeploymentReportText(lines []deployReportLine) string {
 			}
 			return epicOrder[i] < epicOrder[j] // same size: by epic ID, same as the tab
 		})
-		blocks := []string{deployEpicTitle}
+		blocks := []string{"*" + deployEpicTitle + "*"}
 		for _, id := range epicOrder {
 			items := byEpic[id]
 			sort.SliceStable(items, func(i, j int) bool {
@@ -296,7 +302,7 @@ func buildDeploymentReportText(lines []deployReportLine) string {
 				}
 				return deploySubsystemRank(items[i].Subsystem) < deploySubsystemRank(items[j].Subsystem)
 			})
-			rows := []string{fmt.Sprintf("%s (%s)", items[0].EpicName, id)}
+			rows := []string{fmt.Sprintf("*%s (%s)*", items[0].EpicName, id)}
 			for _, t := range items {
 				rows = append(rows, format(t))
 			}
@@ -316,7 +322,7 @@ func buildDeploymentReportText(lines []deployReportLine) string {
 		for i, t := range items {
 			rows[i] = format(t)
 		}
-		parts = append(parts, label+"\n"+strings.Join(rows, "\n"))
+		parts = append(parts, "*"+label+"*\n"+strings.Join(rows, "\n"))
 	}
 	return strings.Join(parts, "\n\n")
 }

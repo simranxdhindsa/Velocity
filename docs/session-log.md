@@ -120,3 +120,6 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - Each MCP token now stores a fingerprint of the tool list and instructions it last loaded (`user_mcp_tokens.tools_version`, set on `tools/list`). When it differs from the server's (`mcpToolsVersion` in `mcp_tools_version.go`), every tool result gets one extra text block asking the assistant to tell the user to reconnect Velocity. Reconnecting reloads the tools and the note stops.
 - Chosen over `notifications/tools/list_changed` because claude.ai breaks on the GET stream that push needs (see the `initialize` comment in `mcp.go`).
 - On the first deploy every client sees the note once, since no token has a fingerprint yet. Checked end to end against a throwaway local Postgres; the dev database wasn't reachable from here.
+
+## 2026-12-02: Deployment report tool output as Slack bullets
+- `generate_deployment_report` now writes each ticket as `• <https://loop.youtrack.cloud/issue/ARD-123|ARD-123> Subsystem: fix`, with bold group headings and empty groups left out. The tool description tells assistants to keep that format. The tab's Copy text is unchanged.

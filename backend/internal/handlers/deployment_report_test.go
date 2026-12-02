@@ -15,11 +15,11 @@ func TestBuildDeploymentReportText_GroupsByEpicFirst(t *testing.T) {
 		{IDReadable: "ARD-4", IssueType: "Enhancement", Subsystem: "BE MC", FixStatement: "Set token limits.", EpicID: "ARD-8", EpicName: "Token Limits"},
 		{IDReadable: "ARD-5", IssueType: "Feature", Subsystem: "BE UI", FixStatement: "", EpicID: "ARD-7", EpicName: "Skipped"},
 	}
-	got := buildDeploymentReportText(lines)
+	got := buildDeploymentReportText(lines, "https://yt.test")
 	want := strings.Join([]string{
 		"Hey team 👋 here is the list of changes in this deployment:",
-		"Features in this release\n\nRealtime Voice (ARD-9)\nARD-3 FE MC: Added a voice test session.\nARD-2 BE UI: Fixed voice defaults.\n\nToken Limits (ARD-8)\nARD-4 BE MC: Set token limits.",
-		"Bug Fixes\nARD-1 FE UI: Fixed the login button.",
+		"*Features in this release*\n\n*Realtime Voice (ARD-9)*\n• <https://yt.test/issue/ARD-3|ARD-3> FE MC: Added a voice test session.\n• <https://yt.test/issue/ARD-2|ARD-2> BE UI: Fixed voice defaults.\n\n*Token Limits (ARD-8)*\n• <https://yt.test/issue/ARD-4|ARD-4> BE MC: Set token limits.",
+		"*Bug Fixes*\n• <https://yt.test/issue/ARD-1|ARD-1> FE UI: Fixed the login button.",
 	}, "\n\n")
 	if got != want {
 		t.Fatalf("report text mismatch\n got: %q\nwant: %q", got, want)
@@ -27,8 +27,8 @@ func TestBuildDeploymentReportText_GroupsByEpicFirst(t *testing.T) {
 }
 
 func TestBuildDeploymentReportText_NoEpicsKeepsOldLayout(t *testing.T) {
-	got := buildDeploymentReportText([]deployReportLine{{IDReadable: "ARD-1", IssueType: "Feature", Subsystem: "FE UI", FixStatement: "Added X."}})
-	if strings.Contains(got, deployEpicTitle) || !strings.Contains(got, "Features\nARD-1 FE UI: Added X.") {
+	got := buildDeploymentReportText([]deployReportLine{{IDReadable: "ARD-1", IssueType: "Feature", Subsystem: "FE UI", FixStatement: "Added X."}}, "")
+	if strings.Contains(got, deployEpicTitle) || strings.Contains(got, "Bug Fixes") || !strings.Contains(got, "*Features*\n• ARD-1 FE UI: Added X.") {
 		t.Fatalf("unexpected layout without epics: %q", got)
 	}
 }

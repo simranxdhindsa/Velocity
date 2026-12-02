@@ -93,7 +93,7 @@ Files: `mcp_tool_read_slack_messages.go`, `mcp_tool_get_slack_mentions.go`, shar
 
 ### `generate_deployment_report` notes
 
-Same report as PM Reports → Deployment Report (`YouTrackStageReport` in `PMReportsPage.tsx`). The shared core lives in `handlers/deployment_report.go` and is used by both the REST endpoints and the tool: `deploymentColumnNames` (`/bots/stage-report/columns`), `fetchDeploymentIssues` (`/bots/deployment/tickets`), `generateDeploymentFixStatement` (`/bots/deployment/generate-ticket`), and `buildDeploymentReportText`, a Go port of the frontend's `buildDeployReport` (keep `TYPE_CATEGORY_ORDER` / `DR_TYPE_CATEGORIES` / `SUBSYSTEM_ORDER` in sync with it). Filters and the AI loop are in `mcp_deployment_report_helpers.go`.
+Same report as PM Reports → Deployment Report (`YouTrackStageReport` in `PMReportsPage.tsx`). The shared core lives in `handlers/deployment_report.go` and is used by both the REST endpoints and the tool: `deploymentColumnNames` (`/bots/stage-report/columns`), `fetchDeploymentIssues` (`/bots/deployment/tickets`), `generateDeploymentFixStatement` (`/bots/deployment/generate-ticket`), and `buildDeploymentReportText`, a Go port of the frontend's `buildDeployReport` (keep `TYPE_CATEGORY_ORDER` / `DR_TYPE_CATEGORIES` / `SUBSYSTEM_ORDER` in sync with it). Unlike the tab's Copy text, the tool's report is Slack markup: bold headings (`*Bug Fixes*`), one `• <url|ARD-123> Subsystem: fix` bullet per ticket, empty groups left out. Filters and the AI loop are in `mcp_deployment_report_helpers.go`.
 
 | Param | Default | Notes |
 |---|---|---|

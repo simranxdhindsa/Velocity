@@ -13,7 +13,7 @@ import (
 var generateDeploymentReportToolSchema = map[string]interface{}{
 	"name": "generate_deployment_report",
 	"description": "Prepares the deployment report (PM Reports > Deployment Report): each ticket in the chosen board columns becomes a one-line fix statement, " +
-		"grouped as a block per feature epic, then Features / Enhancements / Bug Fixes / Hotfixes / Other, as Slack-ready text. Also lists what was left out and why. " +
+		"grouped as a block per feature epic, then Features / Enhancements / Bug Fixes / Hotfixes / Other, as Slack-ready text: bold group headings, one bullet per ticket with its ID linked to YouTrack (• <https://loop.youtrack.cloud/issue/ARD-123|ARD-123> Title), and groups with no tickets left out. Show and post the report text as is, keeping that format. Also lists what was left out and why. " +
 		"READ-ONLY: it never posts or changes tickets. Show the result first, and post it with queue_slack_message or send_slack_message_now only if the user asks. " +
 		"COLUMNS ARE REQUIRED: if the user didn't name them, don't guess. Call with list_columns=true, show the real columns and ask. " +
 		"Defaults to the current sprint. \"Exclude website tickets\" means exclude_subsystems=[\"Website\"].",
@@ -230,7 +230,7 @@ func mcpGenerateDeploymentReport(ctx context.Context, h *MCPHandler, userID stri
 
 	report := ""
 	if len(kept) > 0 {
-		report = buildDeploymentReportText(lines)
+		report = buildDeploymentReportText(lines, baseURL)
 	}
 	out := map[string]interface{}{
 		"report":       report,
