@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02
+
+### Enhancements
+- `generate_deployment_report`: each ticket is now a Slack bullet with its ID linked to YouTrack, group headings are bold and empty groups are left out
+
+
 ## 2026-11-28
 
 ### Bug Fixes
