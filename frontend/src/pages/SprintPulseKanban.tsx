@@ -7,6 +7,7 @@ import {
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core'
 import type { SprintBoardStatusResponse, WorkflowConfig } from '@/services/api'
 import { updatePMIssueState } from '@/services/pmDataService'
+import { showToast, refusalReason } from '@/services/toast'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import { IssueCard } from './SprintPulseShared'
 import {
@@ -115,8 +116,12 @@ export function PulseSwimKanban({
     const issueId = active.id as string
     const iss = allIssues.find(i => i.id === issueId)
     if (!iss || getEffectiveState(iss) === newCol) return
+    const oldCol = getEffectiveState(iss)
     setStateOverrides(prev => ({ ...prev, [issueId]: newCol }))
-    updatePMIssueState(issueId, newCol)
+    updatePMIssueState(issueId, newCol).catch(err => {
+      setStateOverrides(prev => ({ ...prev, [issueId]: oldCol }))
+      showToast(refusalReason(err) ?? `Couldn't move the ticket to ${newCol}, so it was put back.`)
+    })
   }, [allIssues, getEffectiveState])
 
   return (
@@ -260,8 +265,12 @@ export function PrioritySwimKanban({
     const issueId = active.id as string
     const iss     = allIssues.find(i => i.id === issueId)
     if (!iss || getEffectiveState(iss) === newCol) return
+    const oldCol = getEffectiveState(iss)
     setStateOverrides(prev => ({ ...prev, [issueId]: newCol }))
-    updatePMIssueState(issueId, newCol)
+    updatePMIssueState(issueId, newCol).catch(err => {
+      setStateOverrides(prev => ({ ...prev, [issueId]: oldCol }))
+      showToast(refusalReason(err) ?? `Couldn't move the ticket to ${newCol}, so it was put back.`)
+    })
   }, [allIssues, getEffectiveState])
 
   return (

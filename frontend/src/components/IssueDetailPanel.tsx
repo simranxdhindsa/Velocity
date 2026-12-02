@@ -10,6 +10,7 @@ import DOMPurify from 'dompurify'
 import api from '@/services/api'
 import type { YouTrackIssue, YouTrackComment, IssueStateLogEntry, YouTrackUser, IssueLink } from '@/services/api'
 import { getActiveSource } from '@/services/pmDataService'
+import { showToast, refusalReason } from '@/services/toast'
 import { AttachmentViewer } from '@/components/AttachmentViewer'
 import { LinkTypeahead } from '@/components/LinkTypeahead'
 import { isSkeletonActive } from './issue-detail-handoff'
@@ -371,8 +372,16 @@ export function IssueDetailPanel({ issue, onClose, ytBaseUrl: ytBaseUrlProp }: I
   }
 
   const handleStateChange = (newState: string) => {
+    const previous = localStatus
     setLocalStatus(newState)
-    saveField('status', () => api.updateYouTrackIssueState(issue.id, newState) as Promise<any>)
+    saveField('status', async () => {
+      try {
+        await api.updateYouTrackIssueState(issue.id, newState)
+      } catch (err) {
+        setLocalStatus(previous)
+        showToast(refusalReason(err) ?? `Couldn't move the ticket to ${newState}, so it stays in ${previous}.`)
+      }
+    })
   }
 
   const handlePriorityChange = (newPriority: string) => {

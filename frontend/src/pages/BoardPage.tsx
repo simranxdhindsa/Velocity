@@ -10,6 +10,7 @@ import {
 import api, { getYouTrackAvatarMap } from '../services/api'
 import type { YouTrackIssue, YouTrackSprint } from '../services/api'
 import { getPMIssues, updatePMIssueState, getPMStates, getActiveSource } from '../services/pmDataService'
+import { showToast, refusalReason } from '../services/toast'
 import { IssueDetailPanel } from '../components/IssueDetailPanel'
 import { useSprintsCache } from '@/contexts/VelocityDataContext'
 import { useYouTrackBaseUrl } from '@/hooks/useYouTrackBaseUrl'
@@ -248,8 +249,9 @@ export function BoardPage() {
     setIssues(prev => prev.map(i => i.id === issueId ? { ...i, status: newState } : i))
     try {
       await updatePMIssueState(issueId, newState)
-    } catch {
+    } catch (err) {
       fetchBoard(true)
+      showToast(refusalReason(err) ?? `Couldn't move the ticket to ${newState}, so it was put back.`)
     }
   }, [fetchBoard])
 

@@ -352,7 +352,7 @@
 
 /* ── Dashboard toast ────────────────────────────────────── */
 .dashboard-toast {
-  position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 800;
+  position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 1100; /* above the ticket panel modal */
   background: rgba(11,9,30,0.96);
   backdrop-filter: blur(16px) saturate(180%);
   -webkit-backdrop-filter: blur(16px) saturate(180%);

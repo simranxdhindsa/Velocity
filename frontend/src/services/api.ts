@@ -6,6 +6,16 @@ export const API_URL = (() => {
   return `http://${hostname}:8080/api`
 })()
 
+// ApiError is a failed request whose server reply carried a message.
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 export class GatewayError extends Error {
   status: number
   constructor(status: number) {
@@ -82,7 +92,7 @@ class ApiService {
     }
 
     if (!response.ok) {
-      throw new Error(data.message || 'An error occurred')
+      throw new ApiError(data.message || 'An error occurred', response.status)
     }
 
     return data

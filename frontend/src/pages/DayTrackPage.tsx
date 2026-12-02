@@ -10,6 +10,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { dayTrackApi, api, type DayTrackEntry, type DayTrackPlanned, type DayTrackSlackConfig, type DayTrackKWRule, DEFAULT_KEYWORD_RULES } from '../services/api'
 import { CalendarPicker } from '../components/CalendarPicker'
 import { useYouTrackEvents } from '../services/useYouTrackEvents'
+import { refusalReason } from '../services/toast'
 import { YouTrackSyncIcon } from '../components/YouTrackSyncIcon'
 import { SprintScanLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
@@ -659,8 +660,9 @@ export function DayTrackPage() {
         try {
           await api.updateYouTrackIssueState(item.youtrack_issue_id!, resolveDevState())
           toast(`"${item.name}" marked done and moved to ${resolveDevState()} in YouTrack`)
-        } catch {
-          toast(`"${item.name}" marked done (failed to update YouTrack state)`, 'warn')
+        } catch (err) {
+          const reason = refusalReason(err)
+          toast(reason ? `"${item.name}" marked done, but YouTrack kept it where it was. ${reason}` : `"${item.name}" marked done (failed to update YouTrack state)`, 'warn')
         }
       } else {
         toast(`"${item.name}" marked done`)

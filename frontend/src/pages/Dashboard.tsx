@@ -315,6 +315,16 @@ export default function Dashboard() {
   const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications()
   const [ytBaseUrl, setYtBaseUrl] = useState<string>('')
   const [toast, setToast] = useState<{ message: string; type: 'warning' | 'info' } | null>(null)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onToast = (e: Event) => {
+      setToast((e as CustomEvent<{ message: string; type: 'warning' | 'info' }>).detail)
+      clearTimeout(timer)
+      timer = setTimeout(() => setToast(null), 8000)
+    }
+    window.addEventListener('velocity:toast', onToast)
+    return () => { window.removeEventListener('velocity:toast', onToast); clearTimeout(timer) }
+  }, [])
   const [chatOpen, setChatOpen] = useState(false)
   const [chatFullscreen, setChatFullscreen] = useState(false)
   const chatPanelRef = useRef<HTMLDivElement>(null)
