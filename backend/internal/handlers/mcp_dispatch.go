@@ -58,6 +58,7 @@ var mcpToolHandlers = map[string]mcpToolFunc{
 	"generate_deployment_report":   mcpGenerateDeploymentReport,
 	"list_youtrack_epics":          mcpListYoutrackEpics,
 	"post_implementation_comment":  mcpPostImplementationComment,
+	"post_test_comment":            mcpPostTestComment,
 }
 
 // mcpToolActionLabels gives each tool a plain-language action name for the

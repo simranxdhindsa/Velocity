@@ -98,4 +98,7 @@ func TestGuidelineToolRefusals(t *testing.T) {
 	if got := call(mcpPostImplementationComment, map[string]interface{}{"issue_id": "ARD-1", "what_was_done": "x"}); !strings.Contains(got, "Nothing was posted. Missing: Modules impacted") {
 		t.Errorf("implementation comment half filled: %s", got)
 	}
+	if got := call(mcpPostTestComment, map[string]interface{}{"issue_id": "ARD-1"}); !strings.Contains(got, "Missing: Environment and build") {
+		t.Errorf("test comment empty: %s", got)
+	}
 }

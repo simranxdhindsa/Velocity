@@ -40,4 +40,5 @@ var mcpTools = []map[string]interface{}{
 	generateDeploymentReportToolSchema,
 	listYoutrackEpicsToolSchema,
 	postImplementationCommentToolSchema,
+	postTestCommentToolSchema,
 }
