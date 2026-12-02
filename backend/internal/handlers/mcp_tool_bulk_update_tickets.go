@@ -16,6 +16,7 @@ const mcpBulkUpdateCap = 100
 var bulkUpdateTicketsToolSchema = map[string]interface{}{
 	"name": "bulk_update_tickets",
 	"description": "Moves many YouTrack tickets at once: a new State (column) and/or another sprint, e.g. 'move blocked tickets to next sprint'. " +
+		"Tickets YouTrack refuses to move because the mover hasn't commented are marked needs_comment; follow comment_note. " +
 		"Leave out sprint_name unless the user named one: it then uses the CURRENT sprint of the user's board, never the whole project. " +
 		"Pick tickets with from_state, from_role ('blocked' for blocked tickets, instead of guessing state names) and/or ticket_ids. " +
 		"SAFETY: dry_run defaults to true and changes nothing, returning the exact tickets that would change. ALWAYS show that preview and ask the user to confirm. " +
@@ -256,7 +257,7 @@ func mcpBulkUpdateTickets(ctx context.Context, h *MCPHandler, userID string, id 
 	}
 
 	rows := make([]map[string]interface{}, 0, len(plans))
-	succeeded, failed := 0, 0
+	succeeded, failed, needComment := 0, 0, 0
 	for _, p := range plans {
 		row := map[string]interface{}{
 			"id":             p.readable,
@@ -281,6 +282,10 @@ func mcpBulkUpdateTickets(ctx context.Context, h *MCPHandler, userID string, id 
 				failed++
 				row["ok"] = false
 				row["errors"] = errs
+				if strings.Contains(strings.ToLower(strings.Join(errs, " ")), "no comment, no move") {
+					row["needs_comment"] = true
+					needComment++
+				}
 			} else {
 				succeeded++
 				row["ok"] = true
@@ -314,6 +319,9 @@ func mcpBulkUpdateTickets(ctx context.Context, h *MCPHandler, userID string, id 
 		result["succeeded"] = succeeded
 		result["failed"] = failed
 		result["message"] = fmt.Sprintf("Updated %d of %d tickets, %d failed.", succeeded, len(plans), failed)
+		if needComment > 0 {
+			result["comment_note"] = fmt.Sprintf("%d ticket(s) marked needs_comment kept their state. ", needComment) + commentRuleAdvice
+		}
 	}
 	data, _ := json.Marshal(result)
 	return toolOK(id, string(data))

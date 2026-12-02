@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -100,5 +101,16 @@ func TestGuidelineToolRefusals(t *testing.T) {
 	}
 	if got := call(mcpPostTestComment, map[string]interface{}{"issue_id": "ARD-1"}); !strings.Contains(got, "Missing: Environment and build") {
 		t.Errorf("test comment empty: %s", got)
+	}
+}
+
+func TestBlockedByCommentRule(t *testing.T) {
+	// The exact YouTrack error seen on ARD-3331.
+	err := errors.New(`YouTrack API error: status 400 - {"error":"Assertion failed","error_description":"Add a comment on ARD-3331 about what you built before moving it to Dev. Team rule: no comment, no move."}`)
+	if !blockedByCommentRule(err) {
+		t.Error("rule error not recognised")
+	}
+	if blockedByCommentRule(errors.New("status 400 - Subsystem is required")) || blockedByCommentRule(nil) {
+		t.Error("other errors must not match")
 	}
 }

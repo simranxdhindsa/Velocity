@@ -12,7 +12,7 @@ import (
 
 var addYoutrackCommentToolSchema = map[string]interface{}{
 	"name": "add_youtrack_comment",
-	"description": "Posts a comment on a YouTrack ticket as the user's YouTrack account. Only when the user asked for a comment, never on your own. " +
+	"description": "Posts a comment on a YouTrack ticket as the user's YouTrack account. Only when the user asked for a comment, or approved one to unblock a ticket move (no comment, no move), never on your own. " +
 		"Write YouTrack Markdown: **bold** (in YouTrack *x* is italic, not bold), lists, ```code```, [label](url), tables. Slack <url|label> links are converted. " +
 		"Mention with @login or a display name (@Deepak, @{Deepak Kumar}); names resolve to real logins, unknown ones stay as written and are listed in mention_warnings. " +
 		"Files attach to the comment: ChatGPT uploads go in native `files`, other clients use `attachments`. Show an image inline with ![](filename), which also works for files already on the ticket. " +

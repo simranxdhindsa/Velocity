@@ -27,6 +27,17 @@ const (
 	testHeading           = "Test comment"
 )
 
+// commentRuleAdvice tells the assistant what to do when YouTrack's
+// "no comment, no move" workflow refuses a state change.
+const commentRuleAdvice = "YouTrack's team rule needs a comment on the ticket from the person moving it first (no comment, no move). " +
+	"Ask the user for a short comment on what they did, or offer to write one from this session's work. " +
+	"Post it with add_youtrack_comment only after the user approves the text, then make the same move again."
+
+// blockedByCommentRule reports whether a YouTrack error came from that workflow.
+func blockedByCommentRule(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "no comment, no move")
+}
+
 // canonicalValue returns the allowed value matching v case-insensitively, or "".
 func canonicalValue(v string, allowed []string) string {
 	for _, a := range allowed {

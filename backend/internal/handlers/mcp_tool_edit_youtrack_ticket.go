@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	youtrack "github.com/dhindsa/project-management/internal/services/youtrack"
@@ -49,7 +50,7 @@ var editYoutrackTicketToolSchema = map[string]interface{}{
 			},
 			"state": map[string]string{
 				"type":        "string",
-				"description": "New state name, e.g. 'In Progress', 'To Do', 'Closed'. Omit to leave unchanged.",
+				"description": "New state name, e.g. 'In Progress', 'To Do', 'Closed'. Omit to leave unchanged. On features and enhancements, YouTrack needs a comment from the mover before Dev, Mobile Done, Ready for Stage, Ready For Prod or Verified.",
 			},
 		},
 		"required": []string{"issue_id"},
@@ -183,6 +184,10 @@ func mcpEditYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, id
 		}
 	}
 	issue, err := ytClient.UpdateIssue(ctx, a.IssueID, req)
+	if blockedByCommentRule(err) {
+		slog.InfoContext(ctx, "Ticket move stopped, a comment is needed first", "ticket", a.IssueID, "to_state", a.State)
+		return toolError(id, a.IssueID+" was not changed. "+commentRuleAdvice)
+	}
 	if err != nil {
 		return toolError(id, "failed to update "+a.IssueID+": "+err.Error())
 	}
