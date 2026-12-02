@@ -3,8 +3,14 @@
 ## 2026-12-02
 
 ### Enhancements
+- When a ticket move is blocked because it needs a comment, the AI asks for one, posts it once you approve and moves the ticket
+- Ticket Type and Priority follow the team guideline: Priority uses the board's own values, Show-stopper is no longer used, and P0 and A0 tickets go under Hotfixes
 - `generate_deployment_report`: each ticket is now a Slack bullet with its ID linked to YouTrack, group headings are bold and empty groups are left out
 
+
+### Features
+- `post_test_comment`: QA posts what they tested and the result on a ticket in the team format, after you approve the text
+- `post_implementation_comment`: developers post what they built on a ticket in the team format, after you approve the text
 
 ## 2026-11-28
 
