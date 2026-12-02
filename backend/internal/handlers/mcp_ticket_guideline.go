@@ -22,6 +22,11 @@ const priorityMeaning = "P levels are client findings, A levels are our own find
 	"1 high: a major feature broken or an important need with no workaround, current sprint. " +
 	"2 medium: has a workaround, or normal planned work. 3 low: minor, cosmetic or nice to have, backlog."
 
+const (
+	implementationHeading = "Implementation comment"
+	testHeading           = "Test comment"
+)
+
 // canonicalValue returns the allowed value matching v case-insensitively, or "".
 func canonicalValue(v string, allowed []string) string {
 	for _, a := range allowed {
@@ -91,4 +96,52 @@ func bucketTypeFor(typeName, priority string) string {
 		return "hotfix"
 	}
 	return typeName
+}
+
+// guidelineSection is one labelled part of a handoff comment.
+type guidelineSection struct{ label, value string }
+
+// buildGuidelineComment renders a handoff comment under its heading, or
+// returns the labels left empty, so a half-filled comment is never posted.
+func buildGuidelineComment(heading string, sections []guidelineSection) (string, []string) {
+	var missing []string
+	var b strings.Builder
+	b.WriteString("**" + heading + "**\n")
+	for _, s := range sections {
+		v := strings.TrimSpace(s.value)
+		if v == "" {
+			missing = append(missing, s.label)
+			continue
+		}
+		sep := " "
+		if strings.Contains(v, "\n") {
+			sep = "\n"
+		}
+		b.WriteString("\n**" + s.label + ":**" + sep + v + "\n")
+	}
+	return b.String(), missing
+}
+
+// postGuidelineComment posts a handoff comment on a ticket as the caller.
+func postGuidelineComment(ctx context.Context, userID string, id interface{}, issueID, heading string, sections []guidelineSection) rpcResponse {
+	issueID = strings.TrimSpace(issueID)
+	if issueID == "" {
+		return rpcErr(id, -32602, "invalid arguments: issue_id is required")
+	}
+	text, missing := buildGuidelineComment(heading, sections)
+	if len(missing) > 0 {
+		return toolError(id, "Nothing was posted. Missing: "+strings.Join(missing, ", ")+". Ask the user for these (write 'None' when one truly doesn't apply), then call again.")
+	}
+	yt := mcpYTClient(ctx, userID)
+	if yt == nil {
+		return toolError(id, "YouTrack not configured. Add your YouTrack integration in Velocity > Integrations")
+	}
+	prepared, _ := prepareCommentText(ctx, yt, text, true, true)
+	if _, err := yt.AddMarkdownComment(ctx, issueID, prepared, nil); err != nil {
+		slog.ErrorContext(ctx, "Could not post handoff comment on ticket", "ticket", issueID, "kind", heading, "error", err)
+		return toolError(id, fmt.Sprintf("could not post the %s on %s: %v", strings.ToLower(heading), issueID, err))
+	}
+	slog.InfoContext(ctx, "Handoff comment posted on ticket", "ticket", issueID, "kind", heading)
+	url := strings.TrimRight(yt.GetBaseURL(), "/") + "/issue/" + issueID
+	return toolOK(id, fmt.Sprintf("Posted the %s on %s.\n%s", strings.ToLower(heading), issueID, url))
 }

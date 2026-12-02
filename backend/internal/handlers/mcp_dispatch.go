@@ -57,6 +57,7 @@ var mcpToolHandlers = map[string]mcpToolFunc{
 	"get_slack_mentions":           mcpGetSlackMentions,
 	"generate_deployment_report":   mcpGenerateDeploymentReport,
 	"list_youtrack_epics":          mcpListYoutrackEpics,
+	"post_implementation_comment":  mcpPostImplementationComment,
 }
 
 // mcpToolActionLabels gives each tool a plain-language action name for the

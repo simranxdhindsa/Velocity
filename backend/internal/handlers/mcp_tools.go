@@ -39,4 +39,5 @@ var mcpTools = []map[string]interface{}{
 	getSlackMentionsToolSchema,
 	generateDeploymentReportToolSchema,
 	listYoutrackEpicsToolSchema,
+	postImplementationCommentToolSchema,
 }

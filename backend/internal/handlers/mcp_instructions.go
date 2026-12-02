@@ -32,6 +32,8 @@ YouTrack ticket guideline.
 
 Every ticket has a Type (Feature, Enhancement, Bug, Regression, Task or Epic) and a Priority from the board. P levels (P0 to P3) are client findings and A levels (A0 to A3) are our own findings, on the same scale; never use Show-stopper. Ask the user for either one when it is missing, never guess. A hotfix is a Bug or Regression with priority P0 or A0.
 
+Features and enhancements also get two comments. Before moving the ticket to Dev or Mobile Done, the developer comments on what was built; post_implementation_comment writes it in the team format. After testing, pass or fail, QA comments on what was tested before moving it to Ready for Stage, Ready For Prod or Verified; post_test_comment writes it in the team format. Write each from the work done in this session and the git diff: short, factual bullets. Show the user the full comment and post it only after they approve. YouTrack refuses to move a feature or enhancement to Dev or Mobile Done unless the person moving it has commented on it, and the same for Ready for Stage, Ready For Prod and Verified. Any comment in their own words counts: no comment, no move. If something changes after review, post a new comment.
+
 Creating a sprint.
 
 When the user asks for a new sprint, never create it straight away:

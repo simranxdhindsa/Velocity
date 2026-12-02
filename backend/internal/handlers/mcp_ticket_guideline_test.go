@@ -63,6 +63,21 @@ func TestBucketTypeForP0IsHotfix(t *testing.T) {
 	}
 }
 
+func TestBuildGuidelineCommentFormat(t *testing.T) {
+	text, missing := buildGuidelineComment(testHeading, []guidelineSection{
+		{"Environment and build", "stage, build 42"},
+		{"Test cases", "- Login ✅\n- Logout ❌"},
+		{"Result", ""},
+	})
+	if len(missing) != 1 || missing[0] != "Result" {
+		t.Errorf("missing: %v", missing)
+	}
+	want := "**Test comment**\n\n**Environment and build:** stage, build 42\n\n**Test cases:**\n- Login ✅\n- Logout ❌\n"
+	if text != want {
+		t.Errorf("text:\n%q\nwant\n%q", text, want)
+	}
+}
+
 // The refusals run before YouTrack is called, through the real handlers.
 func TestGuidelineToolRefusals(t *testing.T) {
 	ctx := context.Background()
@@ -79,5 +94,8 @@ func TestGuidelineToolRefusals(t *testing.T) {
 	}
 	if got := call(mcpEditYoutrackTicket, map[string]interface{}{"issue_id": "ARD-1", "type_name": "Hotfix"}); !strings.Contains(got, "ARD-1 was not changed") {
 		t.Errorf("edit with Hotfix type: %s", got)
+	}
+	if got := call(mcpPostImplementationComment, map[string]interface{}{"issue_id": "ARD-1", "what_was_done": "x"}); !strings.Contains(got, "Nothing was posted. Missing: Modules impacted") {
+		t.Errorf("implementation comment half filled: %s", got)
 	}
 }
