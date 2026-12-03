@@ -12,7 +12,7 @@ import type { LoadedDeploymentTicket } from '../components/deployment/Deployment
 import type { TicketLine } from '../components/deployment/DeploymentTicketInput'
 import type { DeploymentTicket, Platform } from '../components/deployment/types'
 import { extractPriority, detectPlatform, stripPrefix } from '../components/deployment/types'
-import type { DeploymentBotConfig, DeploymentSectionConfig } from '../services/api'
+import type { DeploymentBotConfig, DeploymentSectionConfig, ReportConfig } from '../services/api'
 import { createPortal } from 'react-dom'
 import {
   Send, Loader2,
@@ -147,7 +147,7 @@ function DailyReportTab({ sprintId, sprintName }: {
   const [cfgPriorities, setCfgPriorities] = useState<string[]>([])
   const [cfgSections, setCfgSections] = useState<string[]>(['done', 'hotfixes', 'open', 'blocked', 'overdue'])
   const [cfgOpenStates, setCfgOpenStates] = useState<string[]>([])
-  const [wfConfig, setWfConfig] = useState<{ priority_tags?: { label: string; color: string }[]; report_config?: { open_states?: string[]; sections?: string[]; priority_filters?: string[] } } | null>(null)
+  const [wfConfig, setWfConfig] = useState<{ priority_tags?: { label: string; color: string }[]; report_config?: Partial<ReportConfig> } | null>(null)
   const [ytStatesList, setYtStatesList] = useState<string[]>([])
   const [ytPrioritiesList, setYtPrioritiesList] = useState<{ name: string; background?: string; foreground?: string }[]>([])
   const [cfgSprintId, setCfgSprintId] = useState<string | undefined>(sprintId)
@@ -604,7 +604,12 @@ function DailyReportTab({ sprintId, sprintName }: {
                             disabled={cfgSaveState === 'saving' || !isDirty}
                             onClick={async () => {
                               setCfgSaveState('saving')
-                              await api.updateReportConfig({ done_role: wfConfig?.report_config ? 'dev_done' : 'dev_done', blocked_states: [], open_states: cfgOpenStates, priority_filters: cfgPriorities, sections: cfgSections })
+                              await api.updateReportConfig({
+                                done_role: wfConfig?.report_config?.done_role || 'dev_done',
+                                blocked_states: wfConfig?.report_config?.blocked_states ?? [],
+                                tracked_column_roles: wfConfig?.report_config?.tracked_column_roles ?? [],
+                                open_states: cfgOpenStates, priority_filters: cfgPriorities, sections: cfgSections,
+                              })
                               setSavedSnapshot({ priorities: cfgPriorities, sections: cfgSections, openStates: cfgOpenStates })
                               setCfgSaveState('saved')
                               setTimeout(() => setCfgSaveState('idle'), 2500)
@@ -630,7 +635,7 @@ function DailyReportTab({ sprintId, sprintName }: {
             )}
 
             {loading && (() => {
-              const sk = (w: number | string, h: number, r = 5) => <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
+              const sk = (w: number | string, h: number, r: number | string = 5) => <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
               const lineW = ['92%','78%','85%','60%','88%','70%','95%','55%','80%','65%','90%','72%','83%','58%','76%']
               return (
                 <div className="pm-report-viewer" style={{ pointerEvents: 'none' }}>
@@ -850,7 +855,7 @@ function AssigneeStatsTab({ sprintId }: { sprintId?: string }) {
       {error && <div className="pm-report-error"><AlertTriangle size={16} />{error}</div>}
 
       {loading && stats.length === 0 ? (() => {
-        const sk = (w: number | string, h: number, r = 5) => <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
+        const sk = (w: number | string, h: number, r: number | string = 5) => <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
         const nameW = ['72%','58%','80%','65%','50%','75%','62%','70%','55%','68%']
         const barW  = [72, 45, 88, 55, 63, 78, 40, 95, 50, 67]
         return (
@@ -1662,7 +1667,7 @@ function TrackingTab({ sprintId, sprintStartMs, sprintFinishMs }: { sprintId?: s
     }
   }, [allCollapsed, filteredColumns, byAssignee])
 
-  const sk = (w: number | string, h: number, r = 5) => (
+  const sk = (w: number | string, h: number, r: number | string = 5) => (
     <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
   )
 
@@ -3579,7 +3584,7 @@ function TrackingTab({ sprintId, sprintStartMs, sprintFinishMs }: { sprintId?: s
 
       {/* ── Dev Time view ── */}
       {viewMode === 'dev-time' && (() => {
-        const sk = (w: number | string, h: number, r = 5) => (
+        const sk = (w: number | string, h: number, r: number | string = 5) => (
           <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
         )
         return (
