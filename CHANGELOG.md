@@ -15,6 +15,9 @@
 - The connection page no longer tells ChatGPT users to start again from Claude
 - The Google sign in button on the login screen now has rounded corners
 
+### Features
+- npm run dev now shows the dev deploy live, with progress, real logs and the result
+
 ## 2026-12-02
 
 ### Enhancements
