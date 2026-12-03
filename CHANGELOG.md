@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-03
+
+### Bug Fixes
+- ChatGPT can now connect to Velocity, where before the sign in was blocked as not valid
+
+
+### Enhancements
+- The connection page no longer tells ChatGPT users to start again from Claude
+- The Google sign in button on the login screen now has rounded corners
+
 ## 2026-12-02
 
 ### Enhancements
