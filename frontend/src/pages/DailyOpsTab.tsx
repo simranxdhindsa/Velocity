@@ -242,8 +242,7 @@ export default function DailyOpsTab({ onBlockersChange, sprintId }: Props) {
   // column name → role (from workflow config + aliases)
   const columnRoleMap = useMemo(() => {
     const m = new Map<string, string>()
-    if (!wfConfig?.column_hierarchy) return m
-    for (const col of wfConfig.column_hierarchy) {
+    for (const col of wfConfig.config?.column_hierarchy ?? []) {
       m.set(col.state.toLowerCase(), col.role)
       for (const alias of (col.aliases || [])) {
         m.set(alias.toLowerCase(), col.role)
@@ -503,7 +502,7 @@ export default function DailyOpsTab({ onBlockersChange, sprintId }: Props) {
 
         {/* Skeleton while loading — matches the active view layout */}
         {loading && opsView === 'load' && (() => {
-          const sk = (w: number | string, h: number, r = 5) =>
+          const sk = (w: number | string, h: number, r: number | string = 5) =>
             <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
           return (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12, padding: '0.5rem 0' }}>
