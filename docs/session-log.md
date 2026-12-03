@@ -134,3 +134,4 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 ## 2026-12-03
 - ChatGPT could not connect to the Velocity MCP: sign-in only allowed returning to Claude or localhost. Added chatgpt.com and chat.openai.com to the allowed and trusted hosts, made the consent error text app neutral.
 - Login: Google sign-in button now rounded (`shape: pill`).
+- Frontend type check runs again (tsconfig `ignoreDeprecations` was "6.0" on TS 5.9) and is now at 0 errors. Found and fixed real bugs on the way: report config and hotfix rules saves stored empty values (backend read the body unwrapped, frontend sends `{report_config}` / `{hotfix_rules}`); Developer Load ignored configured column roles (`wfConfig.column_hierarchy` on the hook object); deployment section toggle passed the click event as `autoOpen`. Several `api.ts` methods now typed as the server sends them (unwrapped).
