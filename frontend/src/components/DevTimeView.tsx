@@ -956,7 +956,7 @@ function CDetailTable({
               </div>
               {isExp && (
                 <div className="pm-tt-c-stint-expand">
-                  {t.stints.map((s, i) => (
+                  {t.stints.map((s) => (
                     <div key={s.stint_number} className="pm-tt-c-stint-row">
                       <span className="pm-tt-c-stint-num">S{s.stint_number}</span>
                       <span className="pm-tt-c-stint-date">{fmtDate(s.entered_at)}</span>

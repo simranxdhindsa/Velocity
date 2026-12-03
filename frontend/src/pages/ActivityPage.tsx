@@ -87,7 +87,6 @@ function matchesFilter(n: NotificationItem, f: Filter) {
 }
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
-const SKEL_TITLE   = ['55%','70%','42%','66%','78%','48%','62%','72%']
 const SKEL_STRIPES = ['#6366f1','#22c55e','#ef4444','#06b6d4','#3b82f6','#f59e0b','#a78bfa','#22c55e']
 
 function SkeletonFeed() {

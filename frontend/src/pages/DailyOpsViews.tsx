@@ -645,7 +645,7 @@ function OpsActivityStrip({ dev }: { dev: OpsDev }) {
   )
 }
 
-function OpsMissionCard({ dev, index, ctx }: { dev: OpsDev; index: number; ctx?: OpsCtx }) {
+function OpsMissionCard({ dev, index }: { dev: OpsDev; index: number; ctx?: OpsCtx }) {
   const hasBlock    = dev.blockedIssues.length > 0
   const danger      = opsDanger(dev)
   const shippingGlow = !hasBlock && dev.doneTodayIssues.length >= 3
@@ -1059,23 +1059,6 @@ export function OpsViewStrips({ devStats, ctx }: { devStats: DevStatLike[]; ctx?
 }
 
 // ── View 6: Sprint Snapshot Grid ──────────────────────────────────────────────
-function OpsDotCluster({ items, color, baseDelay }: { items: { blocked?: boolean; danger?: boolean }[]; color: string; baseDelay: number }) {
-  if (!items.length) return null
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-      {items.map((it, i) => (
-        <motion.span key={i}
-          initial={{ scale: 0, opacity: 0 }}
-          animate={it.blocked ? { scale: 1, opacity: [0.55, 1, 0.55] } : { scale: 1, opacity: 1 }}
-          transition={it.blocked
-            ? { scale: { delay: baseDelay + i * 0.05, type: 'spring', bounce: 0.4 }, opacity: { duration: 2.5, repeat: Infinity, ease: 'easeInOut' } }
-            : { delay: baseDelay + i * 0.05, type: 'spring', bounce: 0.4 }}
-          style={{ width: it.blocked ? 12 : 9, height: it.blocked ? 12 : 9, borderRadius: '50%',
-            background: color, flexShrink: 0, boxShadow: it.blocked ? `0 0 7px ${color}` : 'none' }} />
-      ))}
-    </div>
-  )
-}
 
 function OpsSnapshotTicketRow({ label, color, issues, ctx }: {
   label: string; color: string; issues: OpsIssue[]; ctx?: OpsCtx

@@ -227,7 +227,7 @@ interface MentionCardProps {
   userMap?: Map<string, string>
 }
 
-export function MentionCard({ m, slackTeamId, channelName, savedTemplates, onDismiss, onSnooze, onRemind, userMap }: MentionCardProps) {
+export function MentionCard({ m, slackTeamId, channelName, savedTemplates, onDismiss, onSnooze, userMap }: MentionCardProps) {
   const [pinned, setPinned] = useState(m.pinned ?? false)
   const [replyOpen, setReplyOpen] = useState(false)
   const [snoozeOpen, setSnoozeOpen] = useState(false)

@@ -144,7 +144,6 @@ function DeveloperCardsView({ timelines, onOpenDetail, assigneeFilter, dateRange
           const healthAccent = stats.blocked > 0 ? '#ef4444' : stats.bounced > 0 ? '#f59e0b' : '#22c55e'
           const healthBorder = stats.blocked > 0 ? 'rgba(239,68,68,0.3)' : stats.bounced > 0 ? 'rgba(245,158,11,0.25)' : 'rgba(34,197,94,0.2)'
           const healthTint   = stats.blocked > 0 ? 'rgba(239,68,68,0.04)' : stats.bounced > 0 ? 'rgba(245,158,11,0.04)' : 'rgba(34,197,94,0.03)'
-          const estTotal   = devTimelines.reduce((s, t) => s + 0, 0) // no estimate in IssueTimeline
           const spentTotal = Math.round(devTimelines.reduce((s, t) => s + (t.total_hours ?? 0), 0) * 10) / 10
           const pct = stats.total ? (stats.done / stats.total) * 100 : 0
 
@@ -197,7 +196,7 @@ function DeveloperCardsView({ timelines, onOpenDetail, assigneeFilter, dateRange
               </div>
 
               <div className="da-card-ticket-list">
-                {devTimelines.slice(0, isExpanded ? undefined : 3).map((t, i) => {
+                {devTimelines.slice(0, isExpanded ? undefined : 3).map((t) => {
                   const cfg = stateCfg(getCurrentState(t))
                   return (
                     <div key={t.issue_id} className="da-card-ticket-row"
@@ -230,7 +229,7 @@ function DeveloperCardsView({ timelines, onOpenDetail, assigneeFilter, dateRange
 
 // ─── View 3 — Transition Log ──────────────────────────────────────────────────
 
-function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, dateRange, sinceMs, untilMs }: {
+function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, sinceMs, untilMs }: {
   transitions: TimeTrackingRow[]
   onOpenDetail: (id: string) => void
   assigneeFilter: string
@@ -239,7 +238,6 @@ function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, dateRang
   untilMs: number
 }) {
   const [groupBy, setGroupBy] = useState<'Flat' | 'Assignee' | 'State'>('Flat')
-  const [hoveredRow, setHoveredRow] = useState<number | null>(null)
 
   // Client-side date filter using resolved ms from parent (handles Custom range too)
   const filtered = useMemo(() => {
@@ -316,13 +314,12 @@ function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, dateRang
     </div>
   )
 
-  const TransRow = ({ t, idx }: { t: TimeTrackingRow; idx: number }) => {
+  const TransRow = ({ t }: { t: TimeTrackingRow }) => {
     const backward = isBackwardTransition(t.from_state, t.to_state)
     const fromCfg  = stateCfg(t.from_state)
     const toCfg    = stateCfg(t.to_state)
     return (
-      <div className={`da-log-row${backward ? ' backward' : ''}`}
-        onMouseEnter={() => setHoveredRow(idx)} onMouseLeave={() => setHoveredRow(null)}>
+      <div className={`da-log-row${backward ? ' backward' : ''}`}>
         <span className="da-log-time">{fmtTransitionTime(t.transitioned_at)}</span>
         <div className="da-log-dev">
           <DaAvatar name={t.assignee} size={20} />
@@ -395,7 +392,7 @@ function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, dateRang
               <div className="da-log-divider-line" />
             </div>
           ) : (
-            <TransRow key={i} t={item.t} idx={item.idx} />
+            <TransRow key={i} t={item.t} />
           )
         )}
 
@@ -405,7 +402,7 @@ function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, dateRang
               <span className="da-log-group-label" style={{ color: g.accent }}>{g.label}</span>
               <span className="da-log-group-count">{g.items.length}</span>
             </div>
-            {g.items.map((t, i) => <TransRow key={i} t={t} idx={gi * 100 + i} />)}
+            {g.items.map((t, i) => <TransRow key={i} t={t} />)}
           </div>
         ))}
       </div>
@@ -415,7 +412,7 @@ function TransitionLogView({ transitions, onOpenDetail, assigneeFilter, dateRang
 
 // ─── View 4 — Lifecycle Heatmap ──────────────────────────────────────────────
 
-function LifecycleHeatmapView({ timelines, onOpenDetail, assigneeFilter, dateRange }: {
+function LifecycleHeatmapView({ timelines, onOpenDetail, assigneeFilter }: {
   timelines: IssueTimeline[]
   onOpenDetail: (id: string) => void
   assigneeFilter: string
@@ -659,7 +656,7 @@ function drIsDone(state: string): boolean {
   return DR_DONE_STATES.has(state.toLowerCase())
 }
 
-function DevReportView({ onOpenDetail, ytBaseUrl }: {
+function DevReportView({ onOpenDetail }: {
   onOpenDetail: (id: string) => void
   ytBaseUrl: string
 }) {
@@ -916,11 +913,8 @@ function DevReportView({ onOpenDetail, ytBaseUrl }: {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-interface Props {
-  initialView?: ViewId
-}
 
-export function DevActivityPage({ initialView }: Props) {
+export function DevActivityPage() {
   const [view, setView] = usePersistedState<ViewId>(PERSIST.DEV_ACTIVITY_VIEW, 'report', { validate: VIEWS.map(v => v.id) as string[] })
   const [sprints, setSprints] = useState<YouTrackSprint[]>([])
   const [activeSprint, setActiveSprint] = useState<YouTrackSprint | null>(null)

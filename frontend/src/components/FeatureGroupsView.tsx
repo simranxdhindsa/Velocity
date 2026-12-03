@@ -42,23 +42,6 @@ function typeCls(t: string): string {
   return 'fg-type--other'
 }
 
-// Classify state → role category
-function stateRole(state: string): 'done' | 'active' | 'pending' {
-  const s = (state || '').toLowerCase()
-  if (s.includes('done') || s.includes('closed') || s.includes('deploy') ||
-      s.includes('verif') || s.includes('fixed') || s.includes('resolved')) return 'done'
-  if (s.includes('progress') || s.includes('review') || s.includes('block') ||
-      s.includes('testing') || s.includes('stage')) return 'active'
-  return 'pending'
-}
-
-function statePillCls(state: string): string {
-  const r = stateRole(state)
-  if (r === 'done')   return 'fg-state--done'
-  if (r === 'active') return 'fg-state--active'
-  return 'fg-state--pending'
-}
-
 // ─── Sort dropdown ────────────────────────────────────────────────────────────
 
 type SortMode = 'health' | 'name' | 'completion' | 'size'

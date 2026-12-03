@@ -54,14 +54,6 @@ function priorityLabel(p: string) {
   return 'P3'
 }
 
-function fmtHours(h: number) {
-  if (!h || h < 0.1) return ''
-  const d = Math.floor(h / 24)
-  const rem = Math.round(h % 24)
-  if (d > 0 && rem > 0) return `${d}d ${rem}h`
-  if (d > 0) return `${d}d`
-  return `${rem}h`
-}
 
 function getInitials(name: string) {
   return name.split(' ').filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('')
@@ -156,8 +148,6 @@ interface DevStat {
   totalActiveHours: number
   hotfixCount: number
 }
-
-type ChipKey = 'done' | 'active' | 'blocked' | 'bounced' | 'overdue' | 'todo' | null
 
 type OpsViewKey = 'load' | 'rings' | 'mission' | 'stuck' | 'hotfix' | 'strips' | 'snapshot'
 const OPS_VIEWS: { key: OpsViewKey; label: string }[] = [

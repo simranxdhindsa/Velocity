@@ -27,11 +27,6 @@ function getMondayOf(dateStr: string): string {
   return mon.toISOString().slice(0, 10)
 }
 
-function getFridayOf(mondayStr: string): string {
-  const d = new Date(mondayStr + 'T00:00:00')
-  d.setDate(d.getDate() + 4)
-  return d.toISOString().slice(0, 10)
-}
 
 function fmtWeekLabel(mondayStr: string): string {
   const mon = new Date(mondayStr + 'T00:00:00')
@@ -277,8 +272,6 @@ export function StandupCompilerPage() {
     if (!cfg.dest_channel_id) { setWeeklyPostMsg('Select a destination channel first'); return }
     setWeeklyPosting(true); setWeeklyPostMsg('')
     try {
-      const text = `*Weekly Report — ${fmtWeekLabel(weeklyMonday)}*\n\n` +
-        weeklyItems.map(i => `• ${i}`).join('\n')
       const token = localStorage.getItem('token')
       const res = await fetch(`${API_URL}/standup/post`, {
         method: 'POST',

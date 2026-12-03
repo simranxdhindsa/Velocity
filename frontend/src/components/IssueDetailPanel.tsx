@@ -230,9 +230,7 @@ export function IssueDetailPanel({ issue, onClose, ytBaseUrl: ytBaseUrlProp }: I
   const [boards,     setBoards]     = useState<Array<{ id: string; name: string }>>([])
   const [sprints,    setSprints]    = useState<Array<{ id: string; name: string; boardId?: string }>>([])
   const [userOpen,   setUserOpen]   = useState(false)
-  const [boardOpen,  setBoardOpen]  = useState(false)
   const userRef = useRef<HTMLDivElement>(null)
-  const boardRef = useRef<HTMLDivElement>(null)
 
   // Comments
   const [comments, setComments] = useState<YouTrackComment[]>([])
@@ -355,15 +353,6 @@ export function IssueDetailPanel({ issue, onClose, ytBaseUrl: ytBaseUrlProp }: I
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  // ── Outside click closes board dropdown ──────────────────────────────────
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!boardRef.current?.contains(e.target as Node)) setBoardOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
   // ── Field update helpers ─────────────────────────────────────────────────
   const saveField = async (field: string, updater: () => Promise<void>) => {
     setSaving(s => ({ ...s, [field]: true }))
@@ -403,7 +392,6 @@ export function IssueDetailPanel({ issue, onClose, ytBaseUrl: ytBaseUrlProp }: I
 
   const handleBoardChange = (boardName: string) => {
     setLocalBoard(boardName)
-    setBoardOpen(false)
     // When board changes, filter available sprints to show only sprints from this board
     // The user then needs to select a sprint from this board
   }

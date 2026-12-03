@@ -339,8 +339,6 @@ export function IntegrationsPage({ initialTab = 'youtrack', onTabChange, userRol
   const ytMappingRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [channelDropdownOpen, setChannelDropdownOpen] = useState(false)
   const [channelDropdownRect, setChannelDropdownRect] = useState<DOMRect | null>(null)
-  const [doneRoleOpen, setDoneRoleOpen] = useState(false)
-  const [doneRoleRect, setDoneRoleRect] = useState<DOMRect | null>(null)
   const [editColumns, setEditColumns] = useState<ColumnState[]>([])
   const [columnsLoadingFromYT, setColumnsLoadingFromYT] = useState(false)
   const [editHotfix, setEditHotfix] = useState<HotfixRules>({ from_states: [], to_states: [], type_field_name: '', hotfix_values: [], regression_values: [] })
@@ -351,7 +349,6 @@ export function IntegrationsPage({ initialTab = 'youtrack', onTabChange, userRol
     done_role: 'dev_done', blocked_states: [], open_states: [], priority_filters: [], sections: [], tracked_column_roles: []
   })
   const wcSource = 'youtrack' as const
-  const setWcSource = (_src: 'youtrack' | 'asana') => {} // no-op: Asana removed
 
   // Auto-load columns from YouTrack board when Column Hierarchy tab opens (Issue 3)
   useEffect(() => {
@@ -897,11 +894,6 @@ export function IntegrationsPage({ initialTab = 'youtrack', onTabChange, userRol
     setEditColumns(prev => prev.map((c, idx) => idx === i ? { ...c, [field]: value } : c))
   const removeColumn = (i: number) => setEditColumns(prev => prev.filter((_, idx) => idx !== i))
   const addColumn = () => setEditColumns(prev => [...prev, { state: '', rank: prev.length, aliases: [], role: '', is_lateral: false }])
-  const moveColumn = (i: number, dir: -1 | 1) => setEditColumns(prev => {
-    const arr = [...prev]; const j = i + dir
-    if (j < 0 || j >= arr.length) return arr
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]; return arr
-  })
 
   const COLUMN_ROLES = ['backlog', 'active', 'blocked', 'findings', 'dev_done', 'verified', 'deployed', 'closed']
   const REPORT_SECTIONS = ['done', 'hotfixes', 'open', 'blocked', 'overdue']

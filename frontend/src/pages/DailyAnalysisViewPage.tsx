@@ -191,7 +191,6 @@ function TaskCard({ task, isDragging, avatarUrl }: { task: DailyTaskItem; isDrag
 function KanbanColumn({
   id,
   title,
-  icon,
   color,
   tasks,
   avatarMap,

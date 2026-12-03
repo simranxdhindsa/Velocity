@@ -5,7 +5,7 @@ import {
 import { SprintScanLoader, SvgTerminalLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import api from '../services/api'
-import type { SlackMention, SlackThread, ReminderItem, ChannelRef, SlackWorkspaceUser } from '../services/api'
+import type { SlackMention, SlackThread, ReminderItem, SlackWorkspaceUser } from '../services/api'
 import { SlackIcon, MentionCard, ThreadCard, isSnoozed, cleanSlackText, timeAgo } from './SlackCards'
 import { SettingsTabContent, RemindersTabContent, getPresetDate } from './SlackTabs'
 import type { Preset } from './SlackTabs'
@@ -89,7 +89,6 @@ export function SlackIntelligencePage({
   const [savedTemplates, setSavedTemplates] = useState<Array<{ id: string; body: string }>>([])
   const [loading, setLoading] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
-  const [slackChannels, setSlackChannels] = useState<ChannelRef[]>([])
   const [workspaceUsers, setWorkspaceUsers] = useState<SlackWorkspaceUser[]>([])
   // Resolves <@USERID> mention tokens to real display names — same map shape
   // used in Messages, so a mentioned user's name renders identically (and
@@ -162,9 +161,6 @@ export function SlackIntelligencePage({
         setMonitorChannelName(resolvedName)
         setResolvedMonitorChannelName(resolvedName)
       }
-    }).catch(() => {})
-    api.getSlackChannels().then(res => {
-      if (Array.isArray(res)) setSlackChannels(res.map((c: any) => ({ id: c.id, name: c.name })))
     }).catch(() => {})
     api.getWorkspaceUsers().then(res => setWorkspaceUsers((res as unknown as SlackWorkspaceUser[]) ?? [])).catch(() => {})
   }, [fetchAll])

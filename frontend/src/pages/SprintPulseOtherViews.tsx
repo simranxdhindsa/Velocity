@@ -242,7 +242,7 @@ const STAGE_COLS: { key: PulseIssue['stageGroup']; label: string }[] = [
 ]
 
 function PulseCell({
-  issues, wfConfig, onTitleClick, onIdClick,
+  issues, onTitleClick, onIdClick,
 }: {
   issues: PulseIssue[]
   wfConfig: WorkflowConfig | null

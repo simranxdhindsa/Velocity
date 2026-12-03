@@ -5,7 +5,6 @@ import {
   ArrowUpDown, RefreshCw, ChevronRight, Paperclip,
 } from 'lucide-react'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
-import { useAuth } from '@/contexts/AuthContext'
 import type { YouTrackIssue } from '@/services/api'
 import { getPMIssues, getPMStates, getActiveSource } from '@/services/pmDataService'
 import api, { type YouTrackSprint, getYouTrackAvatarMap } from '@/services/api'
@@ -231,7 +230,6 @@ function SectionGroup({
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export function ListViewPage() {
-  const { user } = useAuth()
   const ytBaseUrl = useYouTrackBaseUrl()
   const [issues, setIssues]           = useState<YouTrackIssue[]>([])
   const [sectionOrder, setSectionOrder] = useState<string[]>([])

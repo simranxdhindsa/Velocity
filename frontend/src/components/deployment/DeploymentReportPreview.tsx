@@ -7,10 +7,6 @@ interface Props {
   sections: DeploymentSectionConfig[]
 }
 
-function priorityLabel(p: Priority): string {
-  return p ?? 'Other Fixes'
-}
-
 export function buildDeploymentReportText(tickets: DeploymentTicket[], sections: DeploymentSectionConfig[]): string {
   const enabledSections = sections.filter(s => s.enabled)
   const lines: string[] = []

@@ -786,12 +786,6 @@ function FGIssueLine({ issue }: { issue: FeatureGroup['issues'][0] }) {
     if (u === 'MOBILE') return 'fg-type--mob'
     return 'fg-type--other'
   }
-  const stateRole = (s: string) => {
-    const v = (s || '').toLowerCase()
-    if (v.includes('done') || v.includes('closed') || v.includes('deploy') || v.includes('verif') || v.includes('fixed')) return 'done'
-    if (v.includes('progress') || v.includes('review') || v.includes('block') || v.includes('testing')) return 'active'
-    return 'pending'
-  }
   const hoverContent = (
     <div>
       <div className="hc-title" style={{ marginBottom: 2 }}>
@@ -952,7 +946,7 @@ interface DesignProps {
   sprintId?: string
 }
 
-function Design1({ summary, columns, onTitleClick, onIdClick, ytDetailLoading, onKpiClick, sprintId }: DesignProps) {
+function Design1({ summary, columns, onTitleClick, onIdClick, onKpiClick, sprintId }: DesignProps) {
   const [expandedDev, setExpandedDev] = useState<string | null>(null)
   const [devModal, setDevModal] = useState<{ title: string; issues: SprintBoardIssue[] } | null>(null)
   const [showAllAtRisk, setShowAllAtRisk] = useState(false)
@@ -1990,10 +1984,6 @@ export function SprintDashboardPage() {
         const overdueIssues   = allIssues.filter(i => i.is_delayed)
         const inProgIssues    = boardData.columns.filter(c => (c.name || '').toLowerCase().includes('progress')).flatMap(c => c.issues)
         const hotfixIssues    = allIssues.filter(i => i.is_hotfix)
-        const doneIssues      = allIssues.filter(i => {
-          const s = (i.current_state || '').toLowerCase()
-          return s.includes('done') || s.includes('verified') || s.includes('deployed') || s.includes('closed')
-        })
         const summary = boardData.summary
         const notStarted = Math.max(0, summary.total_issues - summary.done_issues - summary.in_progress_count - summary.blocked_count)
 

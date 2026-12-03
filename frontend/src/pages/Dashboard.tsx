@@ -302,8 +302,6 @@ export default function Dashboard() {
     document.title = titles[currentPage] || 'Velocity'
   }, [currentPage])
 
-  const [dashboardView, setDashboardView] = useState<'board' | 'assignees'>('board')
-
   // New task modal state
   const [showNewTask, setShowNewTask] = useState(false)
 

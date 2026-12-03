@@ -23,7 +23,7 @@ import {
   Gauge, Network, Rocket, ShieldCheck, Shield
 } from 'lucide-react'
 import api from '../services/api'
-import type { IssueTimeline, IssueStint, YouTrackSprint, SprintBoardColumn, SprintBoardIssue, IssueStateLogEntry } from '../services/api'
+import type { IssueTimeline, YouTrackSprint, SprintBoardColumn, SprintBoardIssue, IssueStateLogEntry } from '../services/api'
 import {
   getCarryover, saveCarryoverPlan,
   getAssigneeStats, getAvatarMap, getIssueTimelines,
@@ -66,61 +66,7 @@ interface AssigneeStat {
   issues: string[]
 }
 
-interface TimeTrackingRow {
-  id: string
-  issue_id: string
-  issue_summary: string
-  assignee: string
-  moved_by: string
-  moved_by_mismatch: boolean
-  from_state: string
-  to_state: string
-  priority: string
-  transitioned_at: string
-  duration_in_prev_state_hours: number | null
-  comment: string
-  overdue: boolean
-  threshold_hours: number
-  due_date?: string
-  pinned: boolean
-}
-
-// State order for moved-back detection (lower = earlier in workflow)
-const STATE_ORDER: Record<string, number> = {
-  'backlog': 0, 'open': 0,
-  'in progress': 1,
-  'dev': 2,
-  'stage': 3, 'ready for stage': 3,
-  'prod': 4, 'ready for prod': 4,
-  'done': 5, 'closed': 5, "won't fix": 5, 'duplicate': 5, 'mobile done': 5,
-}
-
-function isMovedBack(fromState: string, toState: string): boolean {
-  const from = STATE_ORDER[fromState.toLowerCase()] ?? 1
-  const to = STATE_ORDER[toState.toLowerCase()] ?? 1
-  return to < from
-}
-
 // Get Monday of the week containing the given date
-function getMondayOf(date: Date): Date {
-  const d = new Date(date)
-  const day = d.getDay()
-  const diff = day === 0 ? -6 : 1 - day // adjust so Monday=0
-  d.setDate(d.getDate() + diff)
-  d.setHours(0, 0, 0, 0)
-  return d
-}
-
-function formatWeekRange(monday: Date): string {
-  const sunday = new Date(monday)
-  sunday.setDate(monday.getDate() + 6)
-  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
-  return `${monday.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${sunday.toLocaleDateString(undefined, opts)}`
-}
-
-function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -144,15 +90,6 @@ function formatHours(h: number | null): string {
   if (h == null) return '—'
   if (h < 1) return `${Math.round(h * 60)}m`
   return `${h.toFixed(1)}h`
-}
-
-function priorityBadgeClass(priority: string): string {
-  const p = priority.toUpperCase()
-  if (p === 'P0' || p === 'CRITICAL') return 'priority-badge p0'
-  if (p === 'P1') return 'priority-badge p1'
-  if (p === 'P2') return 'priority-badge p2'
-  if (p === 'P3') return 'priority-badge p3'
-  return 'priority-badge other'
 }
 
 // ─── Tab: Daily Report ────────────────────────────────────────────────────────
@@ -466,11 +403,6 @@ function DailyReportTab({ sprintId, sprintName }: {
             </div>
             <div className="pm-report-scope-toggle">
               {(() => {
-                const pool = mode === 'weekly' ? weekHistory : history
-                const prefix = mode === 'weekly' ? 'weekly' : 'daily'
-                const activeDate = mode === 'weekly' ? weekStart : date
-                const hasFullSaved = pool.some(h => h.date === activeDate && h.report_type === `${prefix}-full`)
-                const hasSummarySaved = pool.some(h => h.date === activeDate && h.report_type === `${prefix}-summary`)
                 return (
                   <>
                     <button
@@ -1053,34 +985,6 @@ function AssigneeStatsTab({ sprintId }: { sprintId?: string }) {
   )
 }
 
-// ─── Helpers for IssueTimeline (stint view) ──────────────────────────────────
-
-function formatHoursDetailed(h: number | null): string {
-  if (h === null || h === undefined) return '—'
-  if (h < 1) return `${Math.round(h * 60)}m`
-  const days = Math.floor(h / 24)
-  const hrs = Math.floor(h % 24)
-  const mins = Math.round((h % 1) * 60)
-  if (days > 0 && hrs > 0) return `${days}d ${hrs}h`
-  if (days > 0) return `${days}d`
-  if (mins > 0 && hrs === 0) return `${mins}m`
-  return `${hrs}h`
-}
-
-function stintStatusClass(stint: IssueStint): string {
-  if (!stint.exited_at) return 'stint-live'
-  if (stint.moved_back) return 'stint-moved-back'
-  const toL = stint.exited_to.toLowerCase()
-  if (['dev', 'done', 'mobile done', 'stage', 'prod'].includes(toL)) return 'stint-completed'
-  return 'stint-other'
-}
-
-function stintLabel(stint: IssueStint): string {
-  if (!stint.exited_at) return '● Live'
-  if (stint.moved_back) return `↩ → ${stint.exited_to}`
-  return `→ ${stint.exited_to}`
-}
-
 // ─── Tab: Tracking (Sprint Column-Section View) ──────────────────────────────
 
 function fmtHoursCompact(h: number): string {
@@ -1320,14 +1224,6 @@ function qaStageHoverContent(stage: 'DEV' | 'STAGE' | 'PROD', verifier: string, 
   )
 }
 
-function ttPriorityClass(p: string): string {
-  const s = (p || '').toLowerCase()
-  if (s === 'p0' || s.includes('critical') || s.includes('show-stopper')) return 'tt-pri tt-pri-p0'
-  if (s === 'p1' || s.includes('major')) return 'tt-pri tt-pri-p1'
-  if (s === 'p2' || s.includes('normal') || s.includes('medium')) return 'tt-pri tt-pri-p2'
-  return 'tt-pri tt-pri-p3'
-}
-
 // ── IssueTransitionInline: fetches + renders full transition history for one issue ──
 function IssueTransitionInline({
   issueId,
@@ -1356,9 +1252,6 @@ function IssueTransitionInline({
     return toRank < fromRank && fromRank !== -1 && toRank !== -1
   }
 
-  const sk = (w: number | string, h: number, r = 4) => (
-    <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
-  )
 
   return (
     <div className="pm-tracking-expand-area">
@@ -1540,7 +1433,6 @@ function TrackingTab({ sprintId, sprintStartMs, sprintFinishMs }: { sprintId?: s
   const [summary, setSummary] = useState<import('../services/api').SprintSummary | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [filterAssignee, setFilterAssignee] = useState('')
   const [assigneeOpen, setAssigneeOpen] = useState(false)
   const [sortField, setSortField] = useState<SortField>('default')
@@ -2523,7 +2415,6 @@ function TrackingTab({ sprintId, sprintStartMs, sprintFinishMs }: { sprintId?: s
       )}
 
       {error && <div className="pm-report-error"><AlertTriangle size={14} />{error}</div>}
-      {statusMsg && <div className="pm-report-status">{statusMsg}</div>}
 
       {!sprintId && (
         <div className="pm-empty-state">
@@ -2780,8 +2671,6 @@ function TrackingTab({ sprintId, sprintStartMs, sprintFinishMs }: { sprintId?: s
                 ))}
                 {/* Data rows */}
                 {byPersonList.map(person => {
-                  const hasDeadline = person.issues.some(i => i.overdue_level === 'deadline')
-                  const hasSprint = person.issues.some(i => i.overdue_level === 'sprint' || i.is_delayed)
                   const avatarSrc = person.avatarUrl || avatarMap[person.name] || avatarMap[person.login]
                   return (
                     <React.Fragment key={person.name}>
@@ -4325,7 +4214,7 @@ function AsanaDeploymentReport() {
     setFetchProgress(total > 0 ? { done: 0, total } : null)
 
     // Add placeholders immediately (status: fetching)
-    const placeholders: DeploymentTicket[] = lines.map(({ url, title, manualDesc, gid }) => ({
+    const placeholders: DeploymentTicket[] = lines.map(({ url, title, gid }) => ({
       url, gid: gid || '', name: title ?? '',
       notes: '', manualDescription: false,
       platform: title ? detectPlatform(title) : ('Uncategorized' as Platform),

@@ -165,23 +165,6 @@ export function DayTrackPage() {
   const [eEnd, setEEnd] = useState('')
   const [eNotes, setENotes] = useState('')
 
-  // Category dropdown open state (one at a time)
-  const [openDrop, setOpenDrop] = useState<'mCat'|'tCat'|'pCat'|'eCat'|'stCat'|null>(null)
-  const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number } | null>(null)
-  const mCatRef = useRef<HTMLDivElement>(null)
-  const tCatRef = useRef<HTMLDivElement>(null)
-  const pCatRef = useRef<HTMLDivElement>(null)
-  const eCatRef = useRef<HTMLDivElement>(null)
-  const stCatRef = useRef<HTMLDivElement>(null)
-
-  function openDropdown(key: 'mCat'|'tCat'|'pCat'|'eCat'|'stCat', ref: React.RefObject<HTMLDivElement | null>) {
-    if (openDrop === key) { setOpenDrop(null); return }
-    if (ref.current) {
-      const r = ref.current.getBoundingClientRect()
-      setDropPos({ top: r.bottom + 4, left: r.left, width: r.width })
-    }
-    setOpenDrop(key)
-  }
 
   // Subtask state
   const [expandedEntries, setExpandedEntries] = useState<Set<string>>(new Set())
@@ -202,8 +185,6 @@ export function DayTrackPage() {
 
   // Suggestions
   const [suggestions, setSuggestions] = useState<string[]>([])
-  const [mSuggest, setMSuggest] = useState<string[]>([])
-  const [tSuggest, setTSuggest] = useState<string[]>([])
 
   // Toasts
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -215,8 +196,6 @@ export function DayTrackPage() {
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       const t = e.target as Node
-      const inTrigger = [mCatRef, tCatRef, pCatRef, eCatRef, stCatRef].some(r => r.current?.contains(t))
-      if (!inTrigger) setOpenDrop(null)
       if (!calTriggerRef.current?.contains(t) && !calDropRef.current?.contains(t)) setCalOpen(false)
       if (!slackChanRef.current?.contains(t)) { setSlackChanOpen(false) }
       if (!pWhenRef.current?.contains(t)) { setPWhenOpen(false) }
@@ -1329,13 +1308,6 @@ ${aiSummaryBlock}
   const catMap: Record<string, number> = {}
   entries.forEach(e => { if (e.duration_mins) catMap[e.category] = (catMap[e.category] || 0) + e.duration_mins })
   const maxCatMins = Math.max(...Object.values(catMap), 1)
-
-  // Latest end time across all entries (for auto-filling next start time)
-  const latestEndTime = entries.reduce<string>((best, e) => {
-    if (!e.end_time) return best
-    if (!best) return e.end_time
-    return timeToMins(e.end_time) > timeToMins(best) ? e.end_time : best
-  }, '')
 
   // Subtask grouping
   const parentEntries = entries.filter(e => !e.parent_entry_id)
@@ -2527,38 +2499,6 @@ ${aiSummaryBlock}
             </div>
           </div>
         </div>
-      )}
-
-      {/* Portal category dropdown — renders above all stacking contexts */}
-      {openDrop && dropPos && createPortal(
-        <div
-          className="pm-custom-dropdown-menu"
-          style={{ position: 'fixed', top: dropPos.top, left: dropPos.left, width: 'max-content', maxWidth: 260, zIndex: 9999 }}
-          onMouseDown={e => e.stopPropagation()}
-        >
-          {categories.map(c => {
-            const active =
-              (openDrop === 'mCat' && mCat === c) ||
-              (openDrop === 'tCat' && tCat === c) ||
-              (openDrop === 'pCat' && pCat === c) ||
-              (openDrop === 'eCat' && eCat === c) ||
-              (openDrop === 'stCat' && stCat === c)
-            const select = (v: string) => {
-              if (openDrop === 'mCat') setMCat(v)
-              else if (openDrop === 'tCat') setTCat(v)
-              else if (openDrop === 'pCat') setPCat(v)
-              else if (openDrop === 'eCat') setECat(v)
-              else if (openDrop === 'stCat') setStCat(v)
-              setOpenDrop(null)
-            }
-            return (
-              <button key={c} className={`pm-dropdown-item${active ? ' active' : ''}`} onClick={() => select(c)}>
-                <span className="dt-cat-dot" style={{ background: catColor(c, categories) }}/>{c}
-              </button>
-            )
-          })}
-        </div>,
-        document.body
       )}
 
       {/* Portal rule-type dropdown */}
