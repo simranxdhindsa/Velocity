@@ -2,7 +2,8 @@
   "name": "velocity-root",
   "private": true,
   "scripts": {
-    "dev": "node scripts/kill-port.mjs 8080 && concurrently --names \"go,vite\" --prefix-colors \"cyan,magenta\" \"cd backend && air\" \"cd frontend && npm run dev\"",
+    "dev": "node scripts/kill-port.mjs 8080 && concurrently --names \"go,vite,deploy\" --prefix-colors \"cyan,magenta,yellow\" \"cd backend && air\" \"cd frontend && npm run dev\" \"node scripts/deploy-watch.mjs\"",
+    "deploy:watch": "node scripts/deploy-watch.mjs --delay 0",
     "fe": "node scripts/kill-port.mjs 5173 && cd frontend && npm run dev",
     "be": "node scripts/kill-port.mjs 8080 && cd backend && air",
     "kill": "node scripts/kill-port.mjs 8080",
