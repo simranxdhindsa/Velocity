@@ -142,9 +142,12 @@ async function main() {
     if (!p) return
 
     if (!watching) {
-      if (lastSeen === null && DONE.has(p.status)) {
-        // First look: report the last deploy once, then stay quiet until a new one starts.
+      if (lastSeen === null) {
+        // First look: a deploy still running is followed; a finished one is reported once, then
+        // it stays quiet until a new one starts. The trigger job finishes at once, so the status
+        // that counts is the downstream deploy pipeline's.
         const { status } = await snapshot(api, p)
+        if (!DONE.has(status)) { await start(p); return }
         const ago = Math.round((Date.now() - Date.parse(p.updated_at)) / 60000)
         console.log(c.dim(`Last deploy on ${branch}: `) + `${ICON[status] ?? '•'} ${status} ${c.dim(`#${p.id}, ${ago < 1 ? 'just now' : `${ago} min ago`}. Watching for the next one.`)}`)
         lastSeen = p.id
