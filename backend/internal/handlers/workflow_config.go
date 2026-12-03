@@ -14,6 +14,15 @@ type WorkflowConfigHandler struct {
 	configRepo *database.WorkflowConfigRepository
 }
 
+// The settings page sends each section under its own key, like the priority and column endpoints.
+type hotfixRulesBody struct {
+	HotfixRules models.HotfixRules `json:"hotfix_rules"`
+}
+
+type reportConfigBody struct {
+	ReportConfig models.ReportConfig `json:"report_config"`
+}
+
 // NewWorkflowConfigHandler creates a new WorkflowConfigHandler
 func NewWorkflowConfigHandler() *WorkflowConfigHandler {
 	return &WorkflowConfigHandler{
@@ -161,13 +170,13 @@ func (h *WorkflowConfigHandler) UpdateHotfixRules(w http.ResponseWriter, r *http
 
 	source := sourceParam(r)
 
-	var rules models.HotfixRules
-	if err := json.NewDecoder(r.Body).Decode(&rules); err != nil {
+	var body hotfixRulesBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sendJSON(w, http.StatusBadRequest, Response{Success: false, Message: "Invalid request body"})
 		return
 	}
 
-	if err := h.configRepo.UpsertHotfixRules(r.Context(), userID, source, rules); err != nil {
+	if err := h.configRepo.UpsertHotfixRules(r.Context(), userID, source, body.HotfixRules); err != nil {
 		sendJSON(w, http.StatusInternalServerError, Response{Success: false, Message: "Failed to save hotfix rules"})
 		return
 	}
@@ -191,13 +200,13 @@ func (h *WorkflowConfigHandler) UpdateReportConfig(w http.ResponseWriter, r *htt
 
 	source := sourceParam(r)
 
-	var rc models.ReportConfig
-	if err := json.NewDecoder(r.Body).Decode(&rc); err != nil {
+	var body reportConfigBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sendJSON(w, http.StatusBadRequest, Response{Success: false, Message: "Invalid request body"})
 		return
 	}
 
-	if err := h.configRepo.UpsertReportConfig(r.Context(), userID, source, rc); err != nil {
+	if err := h.configRepo.UpsertReportConfig(r.Context(), userID, source, body.ReportConfig); err != nil {
 		sendJSON(w, http.StatusInternalServerError, Response{Success: false, Message: "Failed to save report config"})
 		return
 	}
