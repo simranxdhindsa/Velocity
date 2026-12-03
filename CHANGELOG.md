@@ -3,10 +3,15 @@
 ## 2026-12-03
 
 ### Bug Fixes
+- Saving report settings from PM Reports keeps your tracked columns and blocked states
+- Developer Load now sorts tickets by the column roles you set in Integrations
+- The deployment report section list button opens and closes again
+- Saving report settings or hotfix rules in Integrations now keeps them, instead of clearing them
 - ChatGPT can now connect to Velocity, where before the sign in was blocked as not valid
 
 
 ### Enhancements
+- Sprint Pulse loading placeholders stretch to the right width
 - The connection page no longer tells ChatGPT users to start again from Claude
 - The Google sign in button on the login screen now has rounded corners
 
