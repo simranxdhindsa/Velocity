@@ -49,7 +49,7 @@ const DEFAULT_RULE: Partial<UpdateReminderRule> = {
 // ── Shared portal channel menu ────────────────────────────────────────────────
 // Used by both SourceChannelPicker (multi) and SearchableChannelDd (single).
 
-function useChannelMenuPos(triggerRef: React.RefObject<HTMLButtonElement>, open: boolean) {
+function useChannelMenuPos(triggerRef: React.RefObject<HTMLButtonElement | null>, open: boolean) {
   const [style, setStyle] = useState<React.CSSProperties>({})
   useEffect(() => {
     if (!open) return

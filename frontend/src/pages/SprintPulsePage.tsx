@@ -225,7 +225,7 @@ export function SprintPulsePage() {
               <div className={`pm-tracking-kpi ${sprintLabel === 'OVERDUE' ? 'pm-tracking-kpi--red' : 'pm-tracking-kpi--amber'}`}>
                 <div className="pm-tracking-kpi-lbl">Sprint Ends</div>
                 <div className={`pm-tracking-kpi-val${sprintLabel === 'OVERDUE' ? ' pm-tracking-kpi-val--danger' : ''}`}>
-                  <CountUp value={sprintLabel} />
+                  <CountUp value={sprintLabel ?? ''} />
                 </div>
                 <div className="pm-tracking-kpi-note">{fmtSprintDate(activeSprint.finish)}</div>
               </div>

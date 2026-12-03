@@ -325,7 +325,7 @@ export default function Dashboard() {
   const [chatOpen, setChatOpen] = useState(false)
   const [chatFullscreen, setChatFullscreen] = useState(false)
   const chatPanelRef = useRef<HTMLDivElement>(null)
-  const notifRef = useRef<HTMLDivElement>(null)
+  const notifRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     api.getYouTrackStatus().then(res => {
@@ -636,7 +636,7 @@ export default function Dashboard() {
           <div className="notification-bell-container">
             <button
               data-np-bell
-              ref={notifRef as React.RefObject<HTMLButtonElement>}
+              ref={notifRef}
               className={`notification-bell${showNotifications ? ' active' : ''}${unreadCount > 0 && !showNotifications ? ' notification-bell--wiggle' : ''}`}
               onClick={(e) => {
                 const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect()

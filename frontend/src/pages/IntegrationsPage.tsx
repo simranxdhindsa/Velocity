@@ -1032,7 +1032,7 @@ export function IntegrationsPage({ initialTab = 'youtrack', onTabChange, userRol
             const boardName = ytBoards.find(b => b.id === ytBoardID)?.name
             const rowVariants = {
               hidden: { opacity: 0, x: -10 },
-              visible: (i: number) => ({ opacity: 1, x: 0, transition: { delay: i * 0.06, duration: 0.22, ease: 'easeOut' } }),
+              visible: (i: number) => ({ opacity: 1, x: 0, transition: { delay: i * 0.06, duration: 0.22, ease: 'easeOut' as const } }),
             }
 
             const configRows: Array<{ icon: React.ReactNode; label: string; value: React.ReactNode } | null> = [
@@ -1479,7 +1479,7 @@ export function IntegrationsPage({ initialTab = 'youtrack', onTabChange, userRol
               {(() => {
                 const rowVariants = {
                   hidden: { opacity: 0, x: -10 },
-                  visible: (i: number) => ({ opacity: 1, x: 0, transition: { delay: i * 0.06, duration: 0.22, ease: 'easeOut' } }),
+                  visible: (i: number) => ({ opacity: 1, x: 0, transition: { delay: i * 0.06, duration: 0.22, ease: 'easeOut' as const } }),
                 }
 
                 const slackRows: Array<{ icon: React.ReactNode; label: string; value: React.ReactNode } | null> = [
@@ -2186,7 +2186,7 @@ const pillVariants = {
 
 const dropdownVariants = {
   initial: { opacity: 0, y: -6, scale: 0.97 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.14, ease: 'easeOut' } },
+  animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.14, ease: 'easeOut' as const } },
   exit:    { opacity: 0, y: -4, scale: 0.97, transition: { duration: 0.1 } },
 }
 

@@ -89,7 +89,7 @@ export function StatCarousel({ onNavigate }: StatCarouselProps) {
           sprint_id: activeSprint.id,
           sprint_finish_ms: sprintFinishMs,
         })
-        if (cancelled) return
+        if (cancelled || !boardRes.data) return
 
         const boardData: SprintBoardStatusResponse = boardRes.data
         const summary = boardData.summary

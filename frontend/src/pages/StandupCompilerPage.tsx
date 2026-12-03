@@ -170,7 +170,7 @@ export function StandupCompilerPage() {
       if (!res.success) { setCompileError('Compile failed'); return }
 
       if (res.debug?.channels) {
-        const warns = (res.debug.channels as {id: string; name: string; messages_found: number; error?: string}[])
+        const warns = res.debug.channels
           .filter(ch => ch.error)
           .map(ch => `#${ch.name || ch.id}: ${ch.error}`)
         setChannelWarnings(warns)

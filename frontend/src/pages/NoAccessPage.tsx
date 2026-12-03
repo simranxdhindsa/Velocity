@@ -18,7 +18,7 @@ export default function NoAccessPage({ message = '', onReset }: NoAccessPageProp
 
       <div className="nap-card">
         <div className="nap-brand">
-          <VelocityLogo variant="lockup" size="sm" mark="glitch" showStatusDot={false} />
+          <VelocityLogo variant="horizontal" size="sm" mark="glitch" showStatusDot={false} />
         </div>
 
         <div className={`nap-icon-wrap ${blocked ? 'nap-icon-blocked' : 'nap-icon-denied'}`}>

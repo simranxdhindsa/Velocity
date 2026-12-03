@@ -915,7 +915,7 @@ function DevReportView({ onOpenDetail }: {
 
 
 export function DevActivityPage() {
-  const [view, setView] = usePersistedState<ViewId>(PERSIST.DEV_ACTIVITY_VIEW, 'report', { validate: VIEWS.map(v => v.id) as string[] })
+  const [view, setView] = usePersistedState<ViewId>(PERSIST.DEV_ACTIVITY_VIEW, 'report', { validate: VIEWS.map(v => v.id) })
   const [sprints, setSprints] = useState<YouTrackSprint[]>([])
   const [activeSprint, setActiveSprint] = useState<YouTrackSprint | null>(null)
   const [sprintDropOpen, setSprintDropOpen] = useState(false)

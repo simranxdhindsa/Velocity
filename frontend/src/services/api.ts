@@ -25,6 +25,17 @@ export class GatewayError extends Error {
   }
 }
 
+interface YouTrackFormMeta {
+  states: YouTrackState[]
+  priorities: { name: string; background: string; foreground: string }[]
+  types: { name: string; background: string; foreground: string }[]
+  subsystems: { name: string; background: string; foreground: string }[]
+  users: YouTrackUser[]
+  sprints: { id: string; name: string; start: number; finish: number; isCompleted: boolean }[]
+  developer_configs: DeveloperSubsystemConfig[]
+  errors: string[]
+}
+
 interface ApiResponse<T = unknown> {
   success: boolean
   message?: string
@@ -423,7 +434,7 @@ class ApiService {
 
   // 30-second in-memory cache so multiple components mounting simultaneously
   // (CreateIssueModal + DevelopersTab) share one network round-trip.
-  private _formMetaCache: { ts: number; promise: Promise<any> } | null = null
+  private _formMetaCache: { ts: number; promise: Promise<ApiResponse<YouTrackFormMeta>> } | null = null
 
   async getYouTrackFormMeta() {
     const TTL = 30_000
@@ -431,16 +442,7 @@ class ApiService {
     if (this._formMetaCache && now - this._formMetaCache.ts < TTL) {
       return this._formMetaCache.promise
     }
-    const p = this.request<{
-      states: YouTrackState[]
-      priorities: { name: string; background: string; foreground: string }[]
-      types: { name: string; background: string; foreground: string }[]
-      subsystems: { name: string; background: string; foreground: string }[]
-      users: YouTrackUser[]
-      sprints: { id: string; name: string; start: number; finish: number; isCompleted: boolean }[]
-      developer_configs: DeveloperSubsystemConfig[]
-      errors: string[]
-    }>('/youtrack/form-meta')
+    const p = this.request<YouTrackFormMeta>('/youtrack/form-meta')
     this._formMetaCache = { ts: now, promise: p }
     // Evict on failure so the next call retries fresh.
     p.catch(() => { this._formMetaCache = null })
@@ -713,12 +715,13 @@ class ApiService {
   }
 
   async getSlackChannels() {
-    return this.request<{
+    // The server sends the list itself, not wrapped in data.
+    return this.request('/slack/channels') as unknown as Promise<{
       id: string
       name: string
       is_private: boolean
       is_member: boolean
-    }[]>('/slack/channels')
+    }[]>
   }
 
   async setSlackChannel(channelId: string, channelName: string) {
@@ -811,9 +814,10 @@ class ApiService {
   }
 
   async getSlackThreadReplies(channelId: string, threadTs: string) {
-    return this.request<{ replies: Array<{ sender_name: string; text: string; timestamp: string }> }>(
+    type Replies = { replies?: Array<{ sender_name: string; text: string; timestamp: string }> }
+    return this.request<Replies>(
       `/slack/thread-replies?channel_id=${encodeURIComponent(channelId)}&thread_ts=${encodeURIComponent(threadTs)}`
-    )
+    ) as Promise<ApiResponse<Replies> & Replies>
   }
 
   async pinSlackMention(messageTs: string, pinned: boolean) {
@@ -824,14 +828,16 @@ class ApiService {
   }
 
   async getSlackTemplates() {
-    return this.request<{ templates: Array<{ id: string; body: string; sort_order: number }> }>('/slack/templates')
+    return this.request<{ templates: Array<{ id: string; body: string; sort_order: number }> }>('/slack/templates') as Promise<
+      ApiResponse<unknown> & { templates?: Array<{ id: string; body: string; sort_order: number }> }
+    >
   }
 
   async createSlackTemplate(body: string) {
     return this.request<{ ok: boolean; id: string }>('/slack/templates', {
       method: 'POST',
       body: JSON.stringify({ body }),
-    })
+    }) as Promise<ApiResponse<unknown> & { ok?: boolean; id?: string }>
   }
 
   async deleteSlackTemplate(id: string) {
@@ -843,7 +849,7 @@ class ApiService {
   }
 
   async getSlackPinnedMentions() {
-    return this.request<{ mentions: SlackMention[] }>('/slack/mentions?pinned=true')
+    return this.request<{ mentions: SlackMention[] }>('/slack/mentions?pinned=true') as Promise<ApiResponse<{ mentions: SlackMention[] }> & { mentions?: SlackMention[] }>
   }
 
   // ── Update Reminders ────────────────────────────────────────────────────────
@@ -1499,7 +1505,7 @@ class ApiService {
 
   // Changelog endpoints
   async getChangelogStatus() {
-    return this.request<ChangelogStatus>('/changelog/status')
+    return this.request<ChangelogStatus>('/changelog/status') as Promise<ApiResponse<ChangelogStatus> & ChangelogStatus>
   }
 
   async markChangelogSeen() {
@@ -3686,7 +3692,7 @@ export const standupApi = {
       body: JSON.stringify(cfg),
     }),
 
-  compile: (date?: string): Promise<{ success: boolean; updates: PersonUpdate[] }> =>
+  compile: (date?: string): Promise<{ success: boolean; updates: PersonUpdate[]; debug?: { channels?: { id: string; name: string; messages_found: number; error?: string }[] } }> =>
     dtFetch(`${API_URL}/standup/compile`, {
       method: 'POST',
       body: JSON.stringify({ date }),

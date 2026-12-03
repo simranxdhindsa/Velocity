@@ -249,7 +249,7 @@ export function SlackIntelligencePage({
   const handleAddTemplate = async (body: string) => {
     try {
       const res = await api.createSlackTemplate(body)
-      if (res.ok) setSavedTemplates(prev => [...prev, { id: res.id, body }])
+      if (res.ok && res.id) setSavedTemplates(prev => [...prev, { id: res.id!, body }])
     } catch {}
   }
 

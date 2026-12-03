@@ -28,7 +28,7 @@ import {
   catColor, categoryEmoji, toDateStr, fmtDate, to12h, to24h, nowHHMM, clockHHMM, setDayTrackTimezone, nextDay, timeToMins,
   addMinute, calcDuration, minsLabel, truncateChannel, statusLabel,
   nearestAllowedCategory, plannedStatusLabel, dtRelativeTime, detectCategory,
-  type Toast,
+  type Toast, type ToastType,
 } from './daytrack-helpers'
 import {
   ToastContainer, MonthPicker, useIsDesktopWidth, DraggableRow, DroppableTBody,
@@ -108,7 +108,7 @@ export function DayTrackPage() {
   const [mCat, setMCat] = useState(_draft?.mCat ?? '')
   const [mStart, setMStart] = useState(_draft?.mStart ?? '')
   const [mEnd, setMEnd] = useState(_draft?.mEnd ?? '')
-  const [mNotes, setMNotes] = useState(_draft?.mNotes ?? '')
+  const [mNotes, setMNotes] = useState<string>(_draft?.mNotes ?? '')
   const [mInProgress, setMInProgress] = useState(false)
 
   // Paste-to-split: pasting 2+ lines into the task-name or subtask-name input
@@ -119,7 +119,7 @@ export function DayTrackPage() {
   // Timer form — restored from draft
   const [tName, setTName] = useState(_draft?.tName ?? '')
   const [tCat, setTCat] = useState(_draft?.tCat ?? '')
-  const [tNotes, setTNotes] = useState(_draft?.tNotes ?? '')
+  const [tNotes, setTNotes] = useState<string>(_draft?.tNotes ?? '')
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerPaused, setTimerPaused] = useState(false)
   const [timerDisplay, setTimerDisplay] = useState('00:00:00')
@@ -137,7 +137,7 @@ export function DayTrackPage() {
   const [pWhenOpen, setPWhenOpen] = useState(false)
   const [pWhenPos, setPWhenPos] = useState<{ top: number; left: number; width: number } | null>(null)
   const pWhenRef = useRef<HTMLButtonElement>(null)
-  const [pNotes, setPNotes] = useState(_draft?.pNotes ?? '')
+  const [pNotes, setPNotes] = useState<string>(_draft?.pNotes ?? '')
 
   // Export modal
   const [exportOpen, setExportOpen] = useState(false)
@@ -1025,8 +1025,8 @@ export function DayTrackPage() {
   }
 
   // Parse AI output into a map of entryId → rephrased name, matched positionally
-  function buildAINameMap(allEntries: DayTrackEntry[], aiSummary: string): Map<number, string> {
-    const nameMap = new Map<number, string>()
+  function buildAINameMap(allEntries: DayTrackEntry[], aiSummary: string): Map<string, string> {
+    const nameMap = new Map<string, string>()
     // AI omits Sign In / Sign Off / Breaks / YouTrack entries — filter to keep positions in sync
     const sentEntries = allEntries
       .filter(e => !e.parent_entry_id)
@@ -1048,7 +1048,7 @@ export function DayTrackPage() {
 
   // Build the full structured report (same layout as buildStandup) with • bullets.
   // nameMap optionally substitutes AI-rephrased text for each entry's name.
-  function buildReportText(sourceEntries: DayTrackEntry[], nameMap: Map<number, string>): string {
+  function buildReportText(sourceEntries: DayTrackEntry[], nameMap: Map<string, string>): string {
     const today = fmtDate(date)
     const parents = sourceEntries.filter(e => !e.parent_entry_id)
 
@@ -1284,7 +1284,7 @@ ${aiSummaryBlock}
     setExportCopyLoading(true)
     try {
       const { allEntries, aiSummary } = await prepareExportData()
-      const nameMap = aiSummary ? buildAINameMap(allEntries, aiSummary) : new Map<number, string>()
+      const nameMap = aiSummary ? buildAINameMap(allEntries, aiSummary) : new Map<string, string>()
       const text = buildReportText(allEntries, nameMap)
       await navigator.clipboard.writeText(text)
       toast('Summary copied!', 'success')

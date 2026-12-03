@@ -215,12 +215,13 @@ export function AIAnalysisPage({ onNavigateToDailyAnalysis }: AIAnalysisPageProp
       setImportingSlack(true)
       setError(null)
       const response = await api.getSlackMessages({ from: analysisDate, to: analysisDate })
-      if (response.success && response.data?.messages?.length > 0) {
-        const formatted = response.data.messages
+      const messages = response.data?.messages ?? []
+      if (response.success && messages.length > 0) {
+        const formatted = messages
           .map((msg: any) => `[${new Date(msg.timestamp).toLocaleTimeString()}] @${msg.user_name}: ${msg.text}`)
           .join('\n\n')
         setMorningAssignments(formatted)
-        setSuccessMessage(`Imported ${response.data.messages.length} messages from Slack`)
+        setSuccessMessage(`Imported ${messages.length} messages from Slack`)
         setTimeout(() => setSuccessMessage(null), 3000)
       } else {
         setError(`No messages found in Slack for ${analysisDate}`)
