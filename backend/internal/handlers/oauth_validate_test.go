@@ -14,12 +14,14 @@ func TestValidateRedirectURI(t *testing.T) {
 	ok := []string{
 		"https://claude.ai/api/mcp/auth_callback",
 		"https://claude.com/api/mcp/auth_callback",
+		"https://chatgpt.com/connector_platform_oauth_redirect",
+		"https://chat.openai.com/aip/g-123/oauth/callback",
 		"http://localhost:8976/callback",
 		"http://127.0.0.1:41233/cb",
 		"http://[::1]:5000/cb",
 	}
 	bad := []string{
-		"", "https://evil.example/cb", "https://claude.ai.evil.example/cb", "https://notclaude.ai/cb", "https://www.claude.ai/cb", "https://user-content.claude.ai/cb",
+		"", "https://evil.example/cb", "https://claude.ai.evil.example/cb", "https://notclaude.ai/cb", "https://www.claude.ai/cb", "https://user-content.claude.ai/cb", "https://chatgpt.com.evil.example/cb", "https://evil.chatgpt.com/cb",
 		"http://claude.ai/cb", "http://evil.example/cb", "ftp://claude.ai/x", "javascript:alert(1)",
 		"https://claude.ai/cb#frag", "https://user:pw@claude.ai/cb", "https:///nohost", "myapp://callback",
 		"https://claude.ai/" + strings.Repeat("a", 600),
@@ -90,12 +92,12 @@ func TestCleanClientNameAndTrust(t *testing.T) {
 	if got := cleanClientName("Claude\n\r\x00 Code  \t(evil)"); got != "Claude Code (evil)" {
 		t.Errorf("cleanClientName = %q", got)
 	}
-	for _, h := range []string{"claude.ai", "claude.com", "localhost", "127.0.0.1"} {
+	for _, h := range []string{"claude.ai", "claude.com", "chatgpt.com", "chat.openai.com", "localhost", "127.0.0.1"} {
 		if !oauthTrustedHost(h) {
 			t.Errorf("%s should be trusted", h)
 		}
 	}
-	for _, h := range []string{"evil.example", "claude.ai.evil.example", "x.claude.ai"} {
+	for _, h := range []string{"evil.example", "claude.ai.evil.example", "x.claude.ai", "x.chatgpt.com"} {
 		if oauthTrustedHost(h) {
 			t.Errorf("%s must not be trusted", h)
 		}
@@ -109,6 +111,10 @@ func TestConsentInfo(t *testing.T) {
 	}
 	if info, ok := consentInfo(c, "http://localhost:9/cb"); !ok || info["trusted"] != true {
 		t.Errorf("loopback callback: %v %v", info, ok)
+	}
+	gpt := &database.OAuthClient{ClientID: "c3", ClientName: "ChatGPT", RedirectURIs: []string{"https://chatgpt.com/connector/oauth/abc123"}}
+	if info, ok := consentInfo(gpt, "https://chatgpt.com/connector/oauth/abc123"); !ok || info["trusted"] != true {
+		t.Errorf("chatgpt callback: %v %v", info, ok)
 	}
 	for name, u := range map[string]string{
 		"javascript": "javascript:alert(1)//", "unregistered": "https://claude.ai/other", "evil": "https://evil.example/cb", "empty": "",

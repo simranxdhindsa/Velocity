@@ -18,9 +18,9 @@ const (
 	oauthRegisterBodyMB = 16 << 10
 )
 
-// Hosts allowed to receive codes. Loopback addresses cover desktop and CLI clients (Claude Code,
-// Codex) that listen on a local port. MCP_OAUTH_EXTRA_REDIRECT_HOSTS adds more exact hosts (comma separated).
-var oauthDefaultRedirectHosts = []string{"claude.ai", "claude.com"}
+// Hosts allowed to receive codes: Claude and ChatGPT connectors. Loopback addresses cover desktop and
+// CLI clients (Claude Code, Codex) that listen on a local port. MCP_OAUTH_EXTRA_REDIRECT_HOSTS adds more exact hosts (comma separated).
+var oauthDefaultRedirectHosts = []string{"claude.ai", "claude.com", "chatgpt.com", "chat.openai.com"}
 
 func oauthIsLoopback(host string) bool {
 	return host == "localhost" || host == "127.0.0.1" || host == "::1"
@@ -83,11 +83,19 @@ func validateClientRegistration(name string, uris []string) error {
 	return nil
 }
 
-// oauthTrustedHost reports whether the redirect goes to Claude itself or to the user's own machine,
-// the two places a normal connector sign-in ends up. Anything else gets a warning on the consent page.
+// oauthTrustedHost reports whether the redirect goes to a built-in connector host (Claude, ChatGPT)
+// or to the user's own machine. Anything else gets a warning on the consent page.
 func oauthTrustedHost(host string) bool {
 	host = strings.ToLower(host)
-	return oauthIsLoopback(host) || host == "claude.ai" || host == "claude.com"
+	if oauthIsLoopback(host) {
+		return true
+	}
+	for _, h := range oauthDefaultRedirectHosts {
+		if host == h {
+			return true
+		}
+	}
+	return false
 }
 
 // cleanClientName drops control characters and collapses spaces so a registered name cannot
