@@ -125,8 +125,8 @@ export function IssueCard({
 
 // ─── Skeleton primitive ───────────────────────────────────────────────────────
 
-export const Sk = ({ w, h, r = 6 }: { w: number | string; h: number; r?: number | string }) => (
-  <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0 }} />
+export const Sk = ({ w, h, r = 6, style }: { w: number | string; h: number; r?: number | string; style?: React.CSSProperties }) => (
+  <div className="skeleton" style={{ width: w, height: h, borderRadius: r, flexShrink: 0, ...style }} />
 )
 
 export const SK_W = [55, 70, 48, 65, 58, 72]
