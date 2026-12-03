@@ -22,6 +22,7 @@ declare global {
               size?: string
               width?: number
               text?: string
+              shape?: 'rectangular' | 'pill' | 'circle' | 'square'
             }
           ) => void
           prompt: () => void
@@ -86,6 +87,7 @@ export default function Login() {
             size: 'large',
             width: 300,
             text: 'signin_with',
+            shape: 'pill',
           })
         }
       }
