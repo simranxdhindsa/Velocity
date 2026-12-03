@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -239,7 +240,8 @@ func TestDayTrackArgsErrorIsReadable(t *testing.T) {
 	}
 	for in, want := range cases {
 		msg := mcpDTArgsError(json.Unmarshal([]byte(in), &a))
-		if !strings.Contains(msg, want) {
+		// Newer Go adds the list position ("entries.0.name"); both read fine, so compare without it.
+		if !strings.Contains(regexp.MustCompile(`\.\d+\.`).ReplaceAllString(msg, "."), want) {
 			t.Errorf("%s: got %q, want %q", in, msg, want)
 		}
 		if strings.Contains(msg, "mcpDT") || strings.Contains(msg, "struct") || strings.Contains(msg, "unmarshal") {
