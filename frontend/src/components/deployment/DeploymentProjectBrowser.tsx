@@ -88,7 +88,7 @@ export default function DeploymentProjectBrowser({ onLoad, isLoading }: Props) {
     <div className="dr-project-browser">
       <button
         className="dr-browser-toggle btn-ghost btn-sm"
-        onClick={fetchSections}
+        onClick={() => fetchSections()}
         disabled={isLoading || loadingSections}
       >
         {loadingSections
