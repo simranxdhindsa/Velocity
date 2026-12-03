@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Zap, Check, Bot, Shield, CheckCircle2, ChevronRight, AlertTriangle } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import type { User } from '@/services/api'
 import Login from '@/pages/Login'
 import api from '@/services/api'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
@@ -57,7 +58,7 @@ const containerVariants = {
 }
 const itemVariants = {
   hidden: { opacity: 0, x: -12 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.36, ease: 'easeOut' } },
+  visible: { opacity: 1, x: 0, transition: { duration: 0.36, ease: 'easeOut' as const } },
 }
 
 function Particle({ x, delay, duration }: { x: number; delay: number; duration: number }) {
@@ -121,7 +122,7 @@ function ConnectingChevrons() {
 function IdleContent({
   user, initials, displayEmail, perms, redirectHost, clientName, trusted, onSwitch, onApprove, onDeny, approving, error
 }: {
-  user: any; initials: string; displayEmail: string; perms: string[]; redirectHost: string; clientName: string; trusted: boolean
+  user: User | null; initials: string; displayEmail: string; perms: string[]; redirectHost: string; clientName: string; trusted: boolean
   onSwitch: () => void; onApprove: () => void; onDeny: () => void; approving: boolean; error: string
 }) {
   return (
@@ -410,7 +411,7 @@ export default function OAuthAuthorizePage() {
     return (
       <div className="oa-root">
         <motion.div className="oa-card" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-          <p className="oa-error">This connection request is incomplete. Start the connection again from Claude.</p>
+          <p className="oa-error">This connection request is incomplete. Start the connection again from the app you were connecting.</p>
         </motion.div>
       </div>
     )
@@ -422,7 +423,7 @@ export default function OAuthAuthorizePage() {
     return (
       <div className="oa-root">
         <motion.div className="oa-card" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-          <p className="oa-error">This connection request is not valid, so it was blocked. Start the connection again from Claude.</p>
+          <p className="oa-error">This connection request is not valid, so it was blocked. Start the connection again from the app you were connecting.</p>
         </motion.div>
       </div>
     )
@@ -452,7 +453,7 @@ export default function OAuthAuthorizePage() {
             }),
         minDelay,
       ])
-      const raw = r as any
+      const raw = r as { code?: string; data?: { code?: string } }
       const code: string = raw?.code ?? raw?.data?.code ?? ''
       if (!code && !isPreview) throw new Error('No code returned')
 
@@ -469,9 +470,9 @@ export default function OAuthAuthorizePage() {
       } else {
         setTimeout(() => setPhase('idle'), 2800)
       }
-    } catch (e: any) {
+    } catch (e) {
       setPhase('idle')
-      setError(e?.message ?? 'Something went wrong')
+      setError(e instanceof Error ? e.message : 'Something went wrong')
     }
   }
 
