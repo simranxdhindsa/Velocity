@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import { VelocityBarsLoader, QuantumOrbitLoader, SprintScanLoader, SvgSprintScanLoader, SvgVelocityBarsLoader } from '@/components/brand/VelocityLoaders'
+import { QuantumOrbitLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import { usePersistedState, PERSIST } from '@/hooks/usePersistedState'
 import HoverCard, { HCRow, HCBar, HCDivider, HCBadge } from '../components/HoverCard'
@@ -18,22 +18,17 @@ import {
   Send, Loader2,
   FileText, Users, Clock, Copy, Check,
   RefreshCw, ChevronDown, AlertTriangle, TrendingUp,
-  Calendar, Pin, PinOff, ChevronLeft, ChevronRight,
-  Search, RotateCcw, Save, ArrowDownUp, ArrowUpNarrowWide,
-  ArrowDownNarrowWide, Star, Activity, X, TriangleAlert,
-  CheckCircle2, Timer, Zap, Filter, Trash2,
+  Calendar, Pin, ChevronLeft, ChevronRight, RotateCcw, Save, ArrowDownUp, Activity, X, Timer, Zap, Filter, Trash2,
   ScanSearch, BarChart2, GitBranch, Layers,
-  Gauge, Network, Rocket, ShieldCheck, Shield,
+  Gauge, Network, Rocket, ShieldCheck, Shield
 } from 'lucide-react'
 import api from '../services/api'
 import type { IssueTimeline, IssueStint, YouTrackSprint, SprintBoardColumn, SprintBoardIssue, IssueStateLogEntry } from '../services/api'
 import {
   getCarryover, saveCarryoverPlan,
-  getAssigneeStats, getAvatarMap,
-  getTimeTracking, getIssueTimelines,
+  getAssigneeStats, getAvatarMap, getIssueTimelines,
   generatePMReport, generateWeeklyPMReport, listPMReports, listWeeklyPMReports, deletePMReport,
-  getStageReportColumns, generateStageReport,
-  getActiveSource,
+  getStageReportColumns, getActiveSource
 } from '../services/pmDataService'
 import { StandupCompilerPage } from './StandupCompilerPage'
 import { IssueDetailPanel } from '../components/IssueDetailPanel'

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
-import { Pencil, Trash2, ExternalLink, MoreHorizontal, Copy, Check, X, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react'
+import { Pencil, Trash2, ExternalLink, MoreHorizontal, Copy, Check, X, MessageSquare } from 'lucide-react'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import { SlackMessageText } from '@/components/SlackMessageText'
 import type { LiveSlackMessage } from '@/services/api'

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Save, Check, Loader2, RotateCcw } from 'lucide-react'
 import api from '../../services/api'
 import { SprintScanLoader } from '../brand/VelocityLoaders'

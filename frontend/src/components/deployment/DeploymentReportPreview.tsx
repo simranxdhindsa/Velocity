@@ -1,4 +1,3 @@
-import React from 'react'
 import type { DeploymentTicket, Priority } from './types'
 import { PRIORITY_ORDER } from './types'
 import type { DeploymentSectionConfig } from '../../services/api'

@@ -1,6 +1,5 @@
-import React from 'react'
-import { type GanttIssue, type GanttDependency, type GanttView, type GanttRow, DAY_PX, barRect } from '../../pages/gantt-types'
-import { ROW_H } from './GanttGrid'
+import { type GanttIssue, type GanttDependency, type GanttView, type GanttRow, DAY_PX, barRect } from '../../pages/gantt-types';
+import { ROW_H } from './GanttGrid';
 
 interface ArrowPoint { x: number; y: number }
 

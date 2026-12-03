@@ -4,7 +4,6 @@ import {
   Search, Copy, CheckCheck, X, ChevronDown, ChevronUp,
   ArrowUpDown, RefreshCw, ChevronRight, Paperclip,
 } from 'lucide-react'
-import { SprintScanLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import { useAuth } from '@/contexts/AuthContext'
 import type { YouTrackIssue } from '@/services/api'

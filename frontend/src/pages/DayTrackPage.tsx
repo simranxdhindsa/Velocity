@@ -2,8 +2,8 @@ import { useState, useEffect, useRef, useCallback, memo } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  DndContext, DragOverlay, useDraggable, useDroppable, closestCenter,
-  PointerSensor, useSensor, useSensors,
+  DndContext, DragOverlay, closestCenter,
+  PointerSensor, useSensor, useSensors
 } from '@dnd-kit/core'
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
@@ -21,7 +21,6 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { Checkbox } from '../components/Checkbox'
 import { EmojiPicker } from '../components/EmojiPicker'
 import { MrkdwnText } from './SlackMessagesShared'
-import { getISTHours, getISTMinutes, getISTDate } from '../utils/istTime'
 import { useWorkflowConfig } from '../hooks/useWorkflowConfig'
 import '../styles/pages/daytrack.css'
 import {

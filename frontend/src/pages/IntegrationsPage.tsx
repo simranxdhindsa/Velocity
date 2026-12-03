@@ -2,12 +2,10 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
-import { SprintScanLoader, SvgSprintScanLoader } from '@/components/brand/VelocityLoaders'
+import { SprintScanLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import api from '../services/api'
 import type { WorkflowConfig, PriorityTag, ColumnState, HotfixRules, ReportConfig, DeveloperSubsystemConfig, YouTrackUser } from '../services/api'
-import { getActiveSource, loadActiveSourceFromDB, setActiveSource } from '../services/pmDataService'
-import type { DataSource } from '../services/pmDataService'
 import {
   RefreshCw, CheckCircle, AlertCircle, ExternalLink,
   Settings, Save, MessageSquare, Download, Clock, User, Sliders,

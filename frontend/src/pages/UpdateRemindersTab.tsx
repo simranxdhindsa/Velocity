@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Plus, X, ChevronDown, Send, Clock, Users, Calendar,
-  Play, Eye, History, Trash2, AlertTriangle, CheckCircle, CheckCircle2,
-  ToggleLeft, ToggleRight, Zap, Pencil,
+  Plus, X, ChevronDown, Clock, Users, Calendar,
+  Play, Eye, History, Trash2, AlertTriangle, CheckCircle, ToggleLeft
 } from 'lucide-react'
 import api from '../services/api'
-import { usePersistedState, PERSIST } from '../hooks/usePersistedState'
 import type {
   UpdateReminderRule, UpdateReminderRosterMember, UpdateReminderRun,
   UpdateReminderRunResult, SlackWorkspaceUser, ChannelRef,
@@ -15,8 +12,7 @@ import type {
 import { CustomDropdown } from '../components/CustomDropdown'
 import { ClockTimePicker, displayTime, upperAmPm } from '../components/ClockTimePicker'
 import { ConfirmModal } from '../components/ConfirmModal'
-import { ClaudeQueueCard, toYMD } from './ClaudeQueueCard'
-import { CalendarPicker } from '../components/CalendarPicker'
+import { ClaudeQueueCard } from './ClaudeQueueCard'
 import '../styles/pages/slack-update-reminders.css'
 import { CountUp } from '../components/CountUp'
 

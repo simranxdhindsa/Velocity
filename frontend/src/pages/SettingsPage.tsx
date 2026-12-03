@@ -6,7 +6,7 @@ import {
   Trash2, CheckCircle2, XCircle, Users, Lock, Search, Ban,
 } from 'lucide-react'
 import api from '../services/api'
-import type { AllowedEmail, AllowedDomain, AccessSettings, YouTrackUser, DeniedEmail } from '../services/api'
+import type { AllowedEmail, AccessSettings, YouTrackUser, DeniedEmail } from '../services/api'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { SprintScanLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'

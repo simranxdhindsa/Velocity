@@ -6,7 +6,6 @@ import { StatCarousel } from '@/components/StatCarousel'
 import WorldClock from '@/components/WorldClock'
 import { PERSIST } from '@/hooks/usePersistedState'
 import api from '@/services/api'
-import { ConfirmModal } from '@/components/ConfirmModal'
 import CreateIssueModal from '@/components/CreateIssueModal'
 import {
   LayoutDashboard,

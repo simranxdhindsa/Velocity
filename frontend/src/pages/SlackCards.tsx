@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import {
-  RefreshCw, CheckCircle, Clock, Hash, MessageSquare, Moon,
-  ChevronDown, Star, Clipboard, Send, ExternalLink,
+  CheckCircle, Clock, Hash, MessageSquare, Moon,
+  ChevronDown, Star, Clipboard, Send, ExternalLink
 } from 'lucide-react'
 import { SprintScanLoader } from '@/components/brand/VelocityLoaders'
 import api from '../services/api'

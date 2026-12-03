@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Loader2, FolderOpen, ChevronDown } from 'lucide-react'
 import api from '../../services/api'
 

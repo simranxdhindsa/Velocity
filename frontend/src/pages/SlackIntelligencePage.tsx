@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   RefreshCw, CheckCircle, Clock, X, MessageSquare, Search, Zap, Settings as SettingsIcon, Bell,
 } from 'lucide-react'
-import { TerminalLoader, SprintScanLoader, SvgTerminalLoader } from '@/components/brand/VelocityLoaders'
+import { SprintScanLoader, SvgTerminalLoader } from '@/components/brand/VelocityLoaders'
 import { VelocityLogo } from '@/components/brand/VelocityLogo'
 import api from '../services/api'
 import type { SlackMention, SlackThread, ReminderItem, ChannelRef, SlackWorkspaceUser } from '../services/api'

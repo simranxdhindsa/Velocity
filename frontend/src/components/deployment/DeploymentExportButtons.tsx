@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Copy, Check, FileText, FileDown } from 'lucide-react'
 import { saveAs } from 'file-saver'
 import { jsPDF } from 'jspdf'

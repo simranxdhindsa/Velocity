@@ -1,4 +1,3 @@
-import React from 'react'
 import type { DeploymentTicket } from './types'
 
 interface Props {
