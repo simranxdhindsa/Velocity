@@ -130,3 +130,7 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - `edit_youtrack_ticket` and `bulk_update_tickets` recognise that refusal and tell the AI to ask for a comment (or draft one), post it with `add_youtrack_comment` once approved, then retry.
 - Type is now only Feature, Enhancement, Bug, Regression, Task or Epic. Priority is read from the board's Priority field, minus Show-stopper (P levels are client findings, A levels our own). Both required on create. Hotfix is no longer a type: any P0 or A0 ticket goes under the Hotfixes epic.
 - A move YouTrack's rule refuses now comes back from `PUT /youtrack/issues/{id}` and `PATCH .../state` as 422 with the rule's own sentence. The Board, Sprint Pulse, the ticket panel and Day Track put the ticket back and show it in the Dashboard toast (`showToast` in `services/toast.ts`, any page can raise it).
+
+## 2026-12-03
+- ChatGPT could not connect to the Velocity MCP: sign-in only allowed returning to Claude or localhost. Added chatgpt.com and chat.openai.com to the allowed and trusted hosts, made the consent error text app neutral.
+- Login: Google sign-in button now rounded (`shape: pill`).
