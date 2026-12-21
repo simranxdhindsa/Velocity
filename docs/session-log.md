@@ -142,3 +142,4 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - `activitiesToStateLogs` takes the previous column from YouTrack, so the first move has one too (it was empty). The sprint board and QA summary share it.
 - `search_youtrack_tickets` takes `project`. When a ticket or project can't be read, both tools name the projects the account can see.
 - APY and ADN were blocked in YouTrack, not Velocity: the account (`simran`) had no role on them. Access was granted the same day. Checked live: history on APY-1, APY-746 and ADN-970, and search in both. The role also allows creating, editing and deleting tickets there, not only reading.
+- Found while checking: `unresolved_only` with `project: APY` failed, because it excluded ARD's closed columns and APY has none of them. It now uses the searched project's columns.

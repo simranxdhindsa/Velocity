@@ -178,7 +178,11 @@ func mcpSearchYoutrackTickets(ctx context.Context, h *MCPHandler, userID string,
 		// project, which may not include Closed, so also exclude every state the
 		// user's workflow config gives the "closed" role.
 		parts = append(parts, "#Unresolved")
-		for _, st := range mcpClosedStates(ctx, ytClient, userID) {
+		statesClient := ytClient
+		if a.Project != "" {
+			statesClient = ytClient.ForProject(a.Project) // columns differ per project
+		}
+		for _, st := range mcpClosedStates(ctx, statesClient, userID) {
 			parts = append(parts, fmt.Sprintf("State: -{%s}", st))
 		}
 	}

@@ -55,6 +55,11 @@ func NewClient(baseURL, token, projectID string) *Client {
 	}
 }
 
+// ForProject returns a client on the same account for another project, with no board set.
+func (c *Client) ForProject(projectID string) *Client {
+	return NewClient(c.baseURL, c.token, projectID)
+}
+
 // SetBoardID sets the agile board ID
 func (c *Client) SetBoardID(boardID string) {
 	c.boardID = boardID
