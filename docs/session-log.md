@@ -136,3 +136,9 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - Login: Google sign-in button now rounded (`shape: pill`).
 - Frontend type check runs again (tsconfig `ignoreDeprecations` was "6.0" on TS 5.9) and is now at 0 errors. Found and fixed real bugs on the way: report config and hotfix rules saves stored empty values (backend read the body unwrapped, frontend sends `{report_config}` / `{hotfix_rules}`); Developer Load ignored configured column roles (`wfConfig.column_hierarchy` on the hook object); deployment section toggle passed the click event as `autoOpen`. Several `api.ts` methods now typed as the server sends them (unwrapped).
 - `npm run dev` now has a third pane, `deploy` (scripts/deploy-watch.mjs): after 5s it shows the last dev deploy, then for each new pipeline a header, step results, the real job logs, a progress bar every 5s and the result. Uses Node fetch with the glab token, since glab's own DNS lookup times out on this Mac. `npm run deploy:watch` runs it alone.
+
+## 2026-12-21: Ticket history from YouTrack, other projects
+- `get_youtrack_ticket` reads its status history from YouTrack's activity log instead of `issue_state_log`. ARD-3076 went from 2 recorded moves to all 6. The now unused `GetStateLogForIssue` is gone.
+- `activitiesToStateLogs` takes the previous column from YouTrack, so the first move has one too (it was empty). The sprint board and QA summary share it.
+- `search_youtrack_tickets` takes `project`. When a ticket or project can't be read, both tools name the projects the account can see.
+- APY and ADN are not readable yet: YouTrack shows Velocity's account (`simran`) only ARD, and that account has no role on either project. A YouTrack admin has to grant read access; nothing to change in Velocity after that.

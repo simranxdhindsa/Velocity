@@ -99,7 +99,11 @@ func mcpGetYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, id 
 	}
 	issue, err := ytClient.GetIssue(ctx, a.IssueID)
 	if err != nil {
-		return toolError(id, "failed to get "+a.IssueID+": "+err.Error())
+		hint := ""
+		if project, _, ok := strings.Cut(a.IssueID, "-"); ok && strings.Contains(err.Error(), "not found") {
+			hint = ytProjectHint(ctx, ytClient, project)
+		}
+		return toolError(id, "failed to get "+a.IssueID+": "+err.Error()+hint)
 	}
 
 	displayID := issue.IDReadable

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -91,5 +92,40 @@ func TestLoadTicketHistoryReadsYouTrackActivityLog(t *testing.T) {
 	// A failed read must say so, never look like a ticket that was not moved
 	if out := loadTicketHistory(ctx, yt, "ARD-404", 50); out["history"] != nil || !strings.Contains(out["history_note"].(string), "unavailable") {
 		t.Errorf("failed read = %+v", out)
+	}
+}
+
+func TestYTProjectHint(t *testing.T) {
+	yt, ctx := fakeHistoryYouTrack(t), context.Background()
+	if hint := ytProjectHint(ctx, yt, "APY"); !strings.Contains(hint, "APY") || !strings.Contains(hint, "ARD") {
+		t.Errorf("hidden project hint = %q", hint)
+	}
+	for _, visible := range []string{"ard", "Ardoise"} {
+		if hint := ytProjectHint(ctx, yt, visible); hint != "" {
+			t.Errorf("visible project %s must give no hint, got %q", visible, hint)
+		}
+	}
+}
+
+func TestSearchTicketsProjectScope(t *testing.T) {
+	yt, _, queries := fakeEpicYouTrack(t)
+	t.Setenv("YOUTRACK_BASE_URL", yt.GetBaseURL())
+	t.Setenv("YOUTRACK_TOKEN", "token")
+	t.Setenv("YOUTRACK_PROJECT_ID", "ARD")
+	for _, c := range []struct{ args, want string }{
+		{`{"query":"login"}`, "project: ARD login sort by: updated desc"},
+		{`{"query":"login","project":" APY "}`, "project: {APY} login sort by: updated desc"},
+		{`{"project":"APY"}`, "project: {APY} sort by: updated desc"},
+	} {
+		*queries = nil
+		if r := mcpSearchYoutrackTickets(context.Background(), nil, "", 1, json.RawMessage(c.args)); r.Error != nil {
+			t.Fatalf("%s: %+v", c.args, r.Error)
+		}
+		if len(*queries) != 1 || (*queries)[0] != c.want {
+			t.Errorf("%s searched %q, want %q", c.args, *queries, c.want)
+		}
+	}
+	if r := mcpSearchYoutrackTickets(context.Background(), nil, "", 1, json.RawMessage(`{}`)); r.Error == nil {
+		t.Error("a search with no filter must be refused")
 	}
 }

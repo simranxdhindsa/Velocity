@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dhindsa/project-management/internal/database"
@@ -67,4 +69,22 @@ func loadTicketHistory(ctx context.Context, yt *youtrack.Client, issueID string,
 		return map[string]interface{}{"history_note": "Status history unavailable: " + err.Error()}
 	}
 	return ticketHistoryPayload(activitiesToStateLogs(issueID, activities), limit)
+}
+
+// ytProjectHint explains a failed read when the cause is a project the YouTrack account
+// can't see: YouTrack answers "not found" for those. Returns "" when the project is visible.
+func ytProjectHint(ctx context.Context, yt *youtrack.Client, project string) string {
+	projects, err := yt.GetProjects(ctx)
+	if err != nil || len(projects) == 0 {
+		return ""
+	}
+	visible := make([]string, 0, len(projects))
+	for _, p := range projects {
+		if strings.EqualFold(p.ShortName, project) || strings.EqualFold(p.Name, project) {
+			return ""
+		}
+		visible = append(visible, p.ShortName)
+	}
+	return fmt.Sprintf(". Project %s isn't in the list YouTrack gives the account Velocity uses here (%s). It may be archived or not exist, or a YouTrack admin still has to give that account read access.",
+		project, strings.Join(visible, ", "))
 }

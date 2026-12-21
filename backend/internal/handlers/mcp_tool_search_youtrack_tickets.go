@@ -25,6 +25,10 @@ var searchYoutrackTicketsToolSchema = map[string]interface{}{
 				"type":        "string",
 				"description": "Words to match in the summary or description. Omit to use only the filters.",
 			},
+			"project": map[string]string{
+				"type":        "string",
+				"description": "YouTrack project key, the part before the dash in a ticket ID. Omit for the user's own project. sprint_name 'current' always means the own project's sprint.",
+			},
 			"assignee_login": map[string]string{
 				"type":        "string",
 				"description": "Assignee's YouTrack login, from get_developer_configs.",
@@ -86,6 +90,7 @@ var searchYoutrackTicketsToolSchema = map[string]interface{}{
 func mcpSearchYoutrackTickets(ctx context.Context, h *MCPHandler, userID string, id interface{}, args json.RawMessage) rpcResponse {
 	var a struct {
 		Query         string `json:"query"`
+		Project       string `json:"project"`
 		AssigneeLogin string `json:"assignee_login"`
 		SprintName    string `json:"sprint_name"`
 		State         string `json:"state"`
@@ -117,7 +122,10 @@ func mcpSearchYoutrackTickets(ctx context.Context, h *MCPHandler, userID string,
 	}
 
 	var parts []string
-	if pid := ytClient.GetProjectID(); pid != "" {
+	a.Project = strings.TrimSpace(a.Project)
+	if a.Project != "" {
+		parts = append(parts, fmt.Sprintf("project: {%s}", a.Project))
+	} else if pid := ytClient.GetProjectID(); pid != "" {
 		parts = append(parts, fmt.Sprintf("project: %s", pid))
 	}
 	if q := strings.TrimSpace(a.Query); q != "" {
@@ -178,9 +186,9 @@ func mcpSearchYoutrackTickets(ctx context.Context, h *MCPHandler, userID string,
 		parts = append(parts, raw)
 	}
 
-	// Only the project scope means no real filter was given.
-	if len(parts) == 0 || (len(parts) == 1 && strings.HasPrefix(parts[0], "project: ")) {
-		return rpcErr(id, -32602, "invalid arguments: provide at least one filter (query, assignee_login, sprint_name, state, priority, type, subsystem, reporter_login, updated_since, created_since, unresolved_only, or yql)")
+	// Only the default project scope means no real filter was given.
+	if len(parts) == 0 || (len(parts) == 1 && a.Project == "" && strings.HasPrefix(parts[0], "project: ")) {
+		return rpcErr(id, -32602, "invalid arguments: provide at least one filter (query, project, assignee_login, sprint_name, state, priority, type, subsystem, reporter_login, updated_since, created_since, unresolved_only, or yql)")
 	}
 
 	// Priority sorts in its enum order (A1 before A3), so "highest first" is asc.
@@ -200,7 +208,10 @@ func mcpSearchYoutrackTickets(ctx context.Context, h *MCPHandler, userID string,
 	issues, err := ytClient.SearchIssues(ctx, yql, limit)
 	if err != nil {
 		hint := ""
-		if strings.Contains(err.Error(), "invalid_query") {
+		if a.Project != "" {
+			hint = ytProjectHint(ctx, ytClient, a.Project)
+		}
+		if hint == "" && strings.Contains(err.Error(), "invalid_query") {
 			switch {
 			case a.AssigneeLogin != "" && strings.Contains(err.Error(), a.AssigneeLogin):
 				hint = fmt.Sprintf(" — assignee_login %q may not be a real YouTrack login; verify it via get_developer_configs first", a.AssigneeLogin)
