@@ -141,4 +141,4 @@ Brief, dated record of what was worked on per day, in the `Velocity: <summary>` 
 - `get_youtrack_ticket` reads its status history from YouTrack's activity log instead of `issue_state_log`. ARD-3076 went from 2 recorded moves to all 6. The now unused `GetStateLogForIssue` is gone.
 - `activitiesToStateLogs` takes the previous column from YouTrack, so the first move has one too (it was empty). The sprint board and QA summary share it.
 - `search_youtrack_tickets` takes `project`. When a ticket or project can't be read, both tools name the projects the account can see.
-- APY and ADN are not readable yet: YouTrack shows Velocity's account (`simran`) only ARD, and that account has no role on either project. A YouTrack admin has to grant read access; nothing to change in Velocity after that.
+- APY and ADN were blocked in YouTrack, not Velocity: the account (`simran`) had no role on them. Access was granted the same day. Checked live: history on APY-1, APY-746 and ADN-970, and search in both. The role also allows creating, editing and deleting tickets there, not only reading.
