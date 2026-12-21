@@ -1817,6 +1817,9 @@ func activitiesToStateLogs(issueID string, activities []youtrack.IssueActivityIt
 			continue
 		}
 		fromState := prevState
+		if len(act.Removed) > 0 {
+			fromState = act.Removed[0].Name // also known on the first move, when prevState is empty
+		}
 		ts := time.UnixMilli(act.Timestamp)
 		var durPtr *float64
 		if !prevTime.IsZero() && fromState != "" {

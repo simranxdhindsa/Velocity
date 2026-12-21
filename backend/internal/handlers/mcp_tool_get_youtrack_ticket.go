@@ -22,7 +22,7 @@ var getYoutrackTicketToolSchema = map[string]interface{}{
 		"Returns summary, description, status, subsystem, priority, type, epic (its parent epic, if any), assignee, reporter, " +
 		"created/updated timestamps, URL, the full comment thread (oldest first, each with author, " +
 		"created/updated time, text and its own attachments), and every attachment with whether it belongs " +
-		"to the description or to a specific comment, and the ticket's status history: every column move " +
+		"to the description or to a specific comment, and the ticket's status history from YouTrack's activity log: every column move " +
 		"(from → to), who moved it and when, with hours spent in the previous column, plus who made the latest " +
 		"status change. Image attachments (png/jpeg/gif/webp) are returned as " +
 		"image content so you can see them; markdown image references like ![](image.png) are mapped to " +
@@ -139,7 +139,7 @@ func mcpGetYoutrackTicket(ctx context.Context, h *MCPHandler, userID string, id 
 		if a.HistoryLimit != nil && *a.HistoryLimit > 0 {
 			limit = min(*a.HistoryLimit, ticketMaxHistoryLimit)
 		}
-		for k, v := range loadTicketHistory(ctx, displayID, limit) {
+		for k, v := range loadTicketHistory(ctx, ytClient, displayID, limit) {
 			payload[k] = v
 		}
 	}

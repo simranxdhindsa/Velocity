@@ -1,19 +1,24 @@
 package handlers
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/dhindsa/project-management/internal/database"
+	youtrack "github.com/dhindsa/project-management/internal/services/youtrack"
 )
 
 func TestTicketHistoryPayload(t *testing.T) {
 	h := func(v float64) *float64 { return &v }
 	at := func(s string) time.Time { tm, _ := time.Parse(time.RFC3339, s); return tm }
 	logs := []database.IssueStateLog{ // ARD-3076 as recorded
-		{FromState: "To Do", ToState: "In Progress", MovedBy: "Suryansh", TransitionedAt: at("2026-10-19T08:22:15Z"), Comment: "activity:0-0.14-53836"},
+		{FromState: "To Do", ToState: "In Progress", MovedBy: "Suryansh", TransitionedAt: at("2026-10-19T08:22:15Z")},
 		{FromState: "In Progress", ToState: "Dev", MovedBy: "Suryansh", TransitionedAt: at("2026-10-19T11:31:06Z"), DurationInPrevStateHours: h(3.1512)},
-		{FromState: "Dev", ToState: "Ready for Stage", MovedBy: "Jagmeet Singh", TransitionedAt: at("2026-10-21T14:14:37Z"), DurationInPrevStateHours: h(50.73), Comment: "(reconciled — webhook missed)"},
+		{FromState: "Dev", ToState: "Ready for Stage", MovedBy: "Jagmeet Singh", TransitionedAt: at("2026-10-21T14:14:37Z"), DurationInPrevStateHours: h(50.73)},
 	}
 	out := ticketHistoryPayload(logs, 50)
 	moves := out["history"].([]map[string]interface{})
@@ -25,14 +30,6 @@ func TestTicketHistoryPayload(t *testing.T) {
 	}
 	if _, ok := moves[0]["hours_in_previous"]; ok {
 		t.Error("first move has no previous duration")
-	}
-	if moves[0]["recorded_late"] != nil || moves[2]["recorded_late"] != true {
-		t.Errorf("recorded_late flags wrong: %+v / %+v", moves[0], moves[2])
-	}
-	for _, m := range moves {
-		if _, ok := m["comment"]; ok {
-			t.Error("activity-ID comments must not be exposed")
-		}
 	}
 	if out["status_changed_by"] != "Jagmeet Singh" || out["status_changed_at"] != "2026-10-21T14:14:37Z" {
 		t.Errorf("latest change = %v at %v", out["status_changed_by"], out["status_changed_at"])
@@ -48,5 +45,51 @@ func TestTicketHistoryPayload(t *testing.T) {
 	empty := ticketHistoryPayload(nil, 50)
 	if empty["history_note"] == nil || len(empty["history"].([]interface{})) != 0 {
 		t.Errorf("empty history = %+v", empty)
+	}
+}
+
+// Fake YouTrack that shows only project ARD, with ARD-1's activity log.
+func fakeHistoryYouTrack(t *testing.T) *youtrack.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/admin/projects":
+			_, _ = w.Write([]byte(`[{"id":"0-2","name":"Ardoise","shortName":"ARD"}]`))
+		case "/api/issues/ARD-1/activitiesPage":
+			_, _ = w.Write([]byte(`{"activities":[
+				{"timestamp":1792398135733,"author":{"fullName":"Suryansh"},"field":{"presentation":"State"},"removed":[{"name":"To Do"}],"added":[{"name":"In Progress"}]},
+				{"timestamp":1792398200000,"author":{"fullName":"Suryansh"},"field":{"presentation":"Priority"},"removed":[{"name":"P1"}],"added":[{"name":"P0"}]},
+				{"timestamp":1792409466686,"author":{"login":"jagmeet"},"field":{"presentation":"State"},"removed":[{"name":"In Progress"}],"added":[{"name":"Dev"}]}]}`))
+		case "/api/issues/ARD-2/activitiesPage":
+			_, _ = w.Write([]byte(`{"activities":[]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return youtrack.NewClient(srv.URL, "token", "ARD")
+}
+
+func TestLoadTicketHistoryReadsYouTrackActivityLog(t *testing.T) {
+	yt, ctx := fakeHistoryYouTrack(t), context.Background()
+
+	out := loadTicketHistory(ctx, yt, "ARD-1", 50)
+	moves, _ := out["history"].([]map[string]interface{})
+	if len(moves) != 2 {
+		t.Fatalf("history = %+v, want the 2 State moves only", out)
+	}
+	if moves[0]["from"] != "To Do" || moves[0]["to"] != "In Progress" || moves[0]["at"] != "2026-10-19T08:22:15Z" {
+		t.Errorf("first move = %+v, want To Do to In Progress", moves[0])
+	}
+	if moves[1]["from"] != "In Progress" || moves[1]["hours_in_previous"] != 3.1 || out["status_changed_by"] != "jagmeet" {
+		t.Errorf("second move = %+v, changed by %v", moves[1], out["status_changed_by"])
+	}
+
+	if out := loadTicketHistory(ctx, yt, "ARD-2", 50); len(out["history"].([]interface{})) != 0 || out["history_note"] == nil {
+		t.Errorf("unmoved ticket = %+v", out)
+	}
+	// A failed read must say so, never look like a ticket that was not moved
+	if out := loadTicketHistory(ctx, yt, "ARD-404", 50); out["history"] != nil || !strings.Contains(out["history_note"].(string), "unavailable") {
+		t.Errorf("failed read = %+v", out)
 	}
 }

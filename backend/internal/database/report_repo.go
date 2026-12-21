@@ -181,35 +181,6 @@ func scanStateLog(rows interface {
 	return l, err
 }
 
-// GetStateLogForIssue returns the full state transition history for one issue
-func (r *ReportRepository) GetStateLogForIssue(ctx context.Context, issueID string) ([]IssueStateLog, error) {
-	pool := GetPool()
-
-	rows, err := pool.Query(ctx, `
-		SELECT id, issue_id, issue_summary,
-		       COALESCE(assignee,''), COALESCE(moved_by,''),
-		       COALESCE(from_state,''), to_state, COALESCE(priority,''),
-		       transitioned_at, duration_in_prev_state_hours, COALESCE(comment,''), COALESCE(issue_type,'')
-		FROM issue_state_log
-		WHERE issue_id = $1
-		ORDER BY transitioned_at ASC
-	`, issueID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var logs []IssueStateLog
-	for rows.Next() {
-		l, err := scanStateLog(rows)
-		if err != nil {
-			return nil, err
-		}
-		logs = append(logs, l)
-	}
-	return logs, nil
-}
-
 // GetStateLogsForIssues batch-fetches the most recent state log entry for each issue in one query.
 // Returns a map of issueID → most recent IssueStateLog entry (the one matching current state).
 func (r *ReportRepository) GetStateLogsForIssues(ctx context.Context, issueIDs []string) (map[string][]IssueStateLog, error) {
